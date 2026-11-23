@@ -28,11 +28,32 @@
       color: var(--bs-secondary-color);
     }
 
-    .admin-tabs .nav-link {
-      border-radius: 50rem;
-      margin-right: 0.4rem;
-      margin-bottom: 0.4rem;
+    /* ---- admin layout: sidebar + content ---- */
+    .admin-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    .admin-side { position: sticky; top: 88px; padding: .85rem; max-height: calc(100vh - 104px); overflow-y: auto; scrollbar-width: thin; }
+    #tabs { display: flex; flex-direction: column; gap: .15rem; }
+    .side-label { font-size: .68rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--bs-secondary-color); padding: 1rem .85rem .35rem; }
+    .side-label:first-child { padding-top: .25rem; }
+    .admin-side .nav-link { display: flex; align-items: center; gap: .7rem; width: 100%; border: 0; background: transparent; text-align: left; padding: .62rem .85rem;
+      border-radius: 12px; color: var(--bs-body-color); font-weight: 500; font-size: .93rem; transition: background .2s, color .2s, transform .2s; }
+    .admin-side .nav-link i { font-size: 1.05rem; width: 1.25rem; text-align: center; opacity: .85; }
+    .admin-side .nav-link:hover { background: rgba(109, 93, 252, .14); color: var(--bs-body-color); transform: translateX(2px); }
+    .admin-side .nav-link.active { background: var(--grad); color: #fff; box-shadow: 0 8px 20px rgba(109, 93, 252, .4); transform: none; }
+    .admin-side .nav-link.active i { opacity: 1; }
+    .admin-side .nav-link .badge { font-size: .7rem; }
+    @media (max-width: 991.98px) {
+      .admin-layout { grid-template-columns: 1fr; }
+      .admin-side { position: static; max-height: none; padding: .5rem; overflow: visible; }
+      #tabs { flex-direction: row; overflow-x: auto; gap: .35rem; scrollbar-width: thin; padding-bottom: .25rem; }
+      .side-label { display: none; }
+      .admin-side .nav-link { width: auto; flex: none; white-space: nowrap; }
     }
+    /* compact stat cards: icon chip on the left, number and label on the right */
+    .admin-stat { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "i n" "i l"; column-gap: .8rem; align-items: center; padding: .7rem 1rem; }
+    .admin-stat i { grid-area: i; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; font-size: 1.2rem;
+      background: rgba(109, 93, 252, .16); color: var(--brand1) !important; }
+    .admin-stat b { grid-area: n; font-size: 1.45rem; }
+    .admin-stat small { grid-area: l; }
 
     .admin-table th {
       white-space: nowrap;
@@ -68,7 +89,7 @@
 </head>
 
 <body>
-  <main class="container py-5" style="max-width:1280px">
+  <main class="container py-5" style="max-width:1480px">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
       <div>
         <span class="eyebrow">ADMIN CONSOLE</span>
@@ -79,15 +100,29 @@
 
     <div class="row g-3 mb-4" id="stats"></div>
 
-    <ul class="nav nav-pills admin-tabs mb-3" id="tabs">
-      <li class="nav-item"><button class="nav-link active" data-tab="courses"><i class="bi bi-journal-richtext"></i> Courses <span class="badge bg-danger d-none" id="pendBadge" title="Courses waiting for approval"></span></button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="users"><i class="bi bi-people"></i> Users</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="account"><i class="bi bi-person-lock"></i> Account logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="payment"><i class="bi bi-credit-card"></i> Payment logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="enrollment"><i class="bi bi-person-plus"></i> Enrollment logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="completion"><i class="bi bi-patch-check"></i> Completion logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="support"><i class="bi bi-life-preserver"></i> Support <span class="badge bg-danger d-none" id="tkBadge"></span></button></li>
-    </ul>
+    <div class="admin-layout">
+      <aside class="admin-side glass">
+        <nav id="tabs" aria-label="Admin sections">
+          <div class="side-label">Manage</div>
+          <button class="nav-link active" data-tab="courses"><i class="bi bi-journal-richtext"></i><span>Courses</span><span class="badge bg-danger ms-auto d-none" id="pendBadge" title="Courses waiting for approval"></span></button>
+          <button class="nav-link" data-tab="users"><i class="bi bi-people"></i><span>Users</span></button>
+
+          <div class="side-label">Activity logs</div>
+          <button class="nav-link" data-tab="account"><i class="bi bi-person-lock"></i><span>Account &amp; login</span></button>
+          <button class="nav-link" data-tab="payment"><i class="bi bi-credit-card"></i><span>Payments</span></button>
+          <button class="nav-link" data-tab="enrollment"><i class="bi bi-person-plus"></i><span>Enrollments</span></button>
+          <button class="nav-link" data-tab="completion"><i class="bi bi-patch-check"></i><span>Completions</span></button>
+
+          <div class="side-label">Tracking</div>
+          <button class="nav-link" data-tab="pages"><i class="bi bi-signpost-split"></i><span>Page visits</span></button>
+
+          <div class="side-label">Support &amp; AI</div>
+          <button class="nav-link" data-tab="support"><i class="bi bi-life-preserver"></i><span>Support</span><span class="badge bg-danger ms-auto d-none" id="tkBadge"></span></button>
+          <button class="nav-link" data-tab="feedback"><i class="bi bi-chat-heart"></i><span>Feedback</span></button>
+          <button class="nav-link" data-tab="chat"><i class="bi bi-robot"></i><span>Chatbot logs</span></button>
+        </nav>
+      </aside>
+      <div class="admin-main">
 
     <!-- Courses -->
     <section id="pane-courses" class="glass p-3 p-md-4">
@@ -203,6 +238,8 @@
         </table>
       </div>
     </section>
+      </div><!-- /admin-main -->
+    </div><!-- /admin-layout -->
   </main>
 
   <!-- Add / edit course -->
@@ -367,11 +404,44 @@
       let courses = [], cats = [], staff = [], editing = null, curId = null, tab = 'courses', logRows = [];
 
       /* ---------- log definitions: row() returns plain strings (also used for CSV); badge = index of the action column ---------- */
-      const BADGE = { REGISTERED: 'primary', LOGIN: 'success', LOGIN_FAILED: 'danger', LOGIN_BLOCKED: 'warning text-dark', PASSWORD_CHANGED: 'info text-dark', ROLE_CHANGED: 'info text-dark', LOCKED: 'danger', UNLOCKED: 'success', BANNED: 'danger', UNBANNED: 'success', ENROLLED: 'success', UNENROLLED: 'secondary', COMPLETED: 'success', PAID: 'success' };
+      const BADGE = { REGISTERED: 'primary', LOGIN: 'success', LOGIN_FAILED: 'danger', LOGIN_BLOCKED: 'warning text-dark', PASSWORD_CHANGED: 'info text-dark', ROLE_CHANGED: 'info text-dark', LOCKED: 'danger', UNLOCKED: 'success', BANNED: 'danger', UNBANNED: 'success', ENROLLED: 'success', UNENROLLED: 'secondary', COMPLETED: 'success', PAID: 'success', SUCCESS: 'success', FAILED: 'danger', SENT: 'success', 'NOT SENT': 'danger', ANSWERED: 'success' };
+      const device = ua => { // "Chrome on Windows" from a User-Agent string
+        if (!ua) return '';
+        const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+        const o = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'unknown OS';
+        return b + ' on ' + o;
+      };
       const LOGS = {
-        account: { title: 'Account logs', head: ['Time', 'Action', 'User', 'Email', 'Detail', 'By'], badge: 1, row: l => [fmt(l.createdAt), { LOCKED: 'BANNED', UNLOCKED: 'UNBANNED' }[l.action] || l.action, l.userName, l.email, l.detail, l.actor] },
+        // Account events (register, password, ban...) and the login history (IP, location, device) in ONE list, newest first.
+        // The server records every login twice (activity log + login history), so the two are joined: a LOGIN event picks up the
+        // IP / location / device of the login-history row for the same email within a minute; unmatched history rows are added as their own events.
+        account: {
+          title: 'Account & login logs', head: ['Time', 'Action', 'User', 'Email', 'IP address', 'Location', 'Device', 'Detail', 'By'], badge: 1,
+          load: async () => {
+            const [acc, hist] = await Promise.all([api('/admin/logs/account'), api('/admin/tracking/logins').catch(() => [])]); // login history failing must not hide the account log
+            const ms = x => new Date(x).getTime(), STATUS = { LOGIN: 'SUCCESS', LOGIN_FAILED: 'FAILED', LOGIN_BLOCKED: 'BLOCKED' }, ACTION = { SUCCESS: 'LOGIN', FAILED: 'LOGIN_FAILED', BLOCKED: 'LOGIN_BLOCKED' };
+            const hs = hist.map(h => ({ ...h, _t: ms(h.createdAt), _used: false })), out = [];
+            for (const a of acc) {
+              const row = { createdAt: a.createdAt, action: a.action, userName: a.userName, email: a.email, detail: a.detail, actor: a.actor };
+              if (STATUS[a.action]) {
+                const ta = ms(a.createdAt), em = (a.email || '').toLowerCase();
+                let best = null;
+                for (const h of hs) if (!h._used && h.status === STATUS[a.action] && (h.email || '').toLowerCase() === em && Math.abs(h._t - ta) < 60000 && (!best || Math.abs(h._t - ta) < Math.abs(best._t - ta))) best = h;
+                if (best) { best._used = true; row.ip = best.ip; row.location = best.location; row.device = device(best.userAgent); }
+              }
+              out.push(row);
+            }
+            for (const h of hs) if (!h._used) out.push({ createdAt: h.createdAt, action: ACTION[h.status] || h.status, userName: h.userName, email: h.email, ip: h.ip, location: h.location, device: device(h.userAgent), detail: h.method === 'GOOGLE' ? 'Google sign-in' : 'Email and password' });
+            return out.sort((x, y) => ms(y.createdAt) - ms(x.createdAt));
+          },
+          row: l => [fmt(l.createdAt), { LOCKED: 'BANNED', UNLOCKED: 'UNBANNED' }[l.action] || l.action, l.userName, l.email, l.ip, l.location, l.device, l.detail, l.actor]
+        },
         payment: { title: 'Payment logs', head: ['Time', 'User', 'Email', 'Course', 'Amount', 'Method'], badge: -1, row: l => [fmt(l.createdAt), l.userName, l.email, l.courseTitle, money(l.amount), l.method] },
         enrollment: { title: 'Enrollment logs', head: ['Time', 'Action', 'User', 'Email', 'Course'], badge: 1, row: l => [fmt(l.createdAt), l.action, l.userName, l.email, l.courseTitle] },
+        // Week 5: tracking, feedback and chatbot. `path` = API endpoint (default is /admin/logs/<tab>)
+        pages: { title: 'Pages and sites visited', path: '/admin/tracking/pages', head: ['Time', 'User', 'Email', 'Page', 'Title', 'Location', 'IP address'], badge: -1, row: l => [fmt(l.createdAt), l.userName || 'Guest', l.email, l.url, l.title, l.location, l.ip] },
+        feedback: { title: 'User feedback', path: '/admin/feedback', head: ['Time', 'Name', 'Email', 'Message', 'Thank-you email'], badge: 4, row: l => [fmt(l.createdAt), l.name, l.email, l.message, l.emailSent ? 'SENT' : 'NOT SENT'] },
+        chat: { title: 'Chatbot questions', path: '/admin/chat-logs', head: ['Time', 'User', 'Question', 'Result', 'Answer', 'Model'], badge: 3, row: l => [fmt(l.createdAt), l.userName || 'Guest', l.question, l.blocked ? 'BLOCKED' : 'ANSWERED', l.answer, l.provider + ' / ' + l.model] },
         completion: { title: 'Completion logs', head: ['Time', 'User', 'Email', 'Course', 'Result'], badge: -1, row: l => [fmt(l.createdAt), l.userName, l.email, l.courseTitle, l.detail || 'Completed'] }
       };
 
@@ -529,7 +599,7 @@
       /* ---------- logs ---------- */
       async function loadLogs() {
         const def = LOGS[tab];
-        try { logRows = (await api('/admin/logs/' + tab)).map(l => ({ cells: def.row(l).map(v => v ?? '') })); } catch (x) { logRows = []; toast(x.message || 'Could not load logs', 'danger'); }
+        try { logRows = (await (def.load ? def.load() : api(def.path || '/admin/logs/' + tab))).map(l => ({ cells: def.row(l).map(v => v ?? '') })); } catch (x) { logRows = []; toast(x.message || 'Could not load logs', 'danger'); }
         $('#lTitle').textContent = def.title;
         $('#lHead').innerHTML = '<tr>' + def.head.map(h => `<th>${h}</th>`).join('') + '</tr>';
         const acts = def.badge >= 0 ? [...new Set(logRows.map(r => r.cells[def.badge]))].sort() : [];

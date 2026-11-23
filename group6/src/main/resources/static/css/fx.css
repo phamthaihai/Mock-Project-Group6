@@ -75,7 +75,9 @@ html[data-bs-theme="light"] .sh-ring, html[data-bs-theme="light"] .sh-sq, html[d
 
 /* ---------- navbar ---------- */
 .navbar.glass { padding: .6rem 0; transition: padding .3s, box-shadow .3s, background .3s; }
-.navbar.glass.nav-scrolled { padding: .25rem 0; box-shadow: 0 12px 34px rgba(0, 0, 0, .35); }
+/* Week 5 fix: the bar used to shrink (padding .6rem -> .25rem) once scrolled. On a page only slightly taller than the window that
+   shrink made the page shorter, which scrolled back to the top, which grew the bar again: an endless shake. Shadow only now. */
+.navbar.glass.nav-scrolled { box-shadow: 0 12px 34px rgba(0, 0, 0, .35); }
 html[data-bs-theme="light"] .navbar.glass.nav-scrolled { box-shadow: 0 10px 30px rgba(60, 60, 120, .14); }
 .navbar-brand { display: inline-flex; align-items: center; gap: .55rem; letter-spacing: -.02em; }
 .brand-mark { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--grad); color: #fff; font-size: 1.1rem; box-shadow: 0 6px 18px rgba(109, 93, 252, .5); transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }

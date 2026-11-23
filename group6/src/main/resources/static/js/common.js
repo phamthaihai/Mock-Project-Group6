@@ -325,6 +325,7 @@ function card(c, mine) {
     <li class="nav-item"><a class="nav-link${on('index.html')}" href="index.html">Home</a></li>
     <li class="nav-item"><a class="nav-link${on('courses.html')}" href="courses.html">Courses</a></li>
     <li class="nav-item"><a class="nav-link${on('support.html')}" href="support.html">Support</a></li>
+    <li class="nav-item"><a class="nav-link${on('feedback.html')}" href="feedback.html">Feedback</a></li>
     <li class="nav-item"><a class="nav-link${on('about.html')}" href="about.html">About</a></li>
     <li class="nav-item"><a class="nav-link${on('contact.html')}" href="contact.html">Contact</a></li>
     ${u ? `<li class="nav-item"><a class="nav-link${on('my-courses.html')}" href="my-courses.html">My Courses</a></li>` : ''}
@@ -463,4 +464,167 @@ document.addEventListener('cartchange', refreshCartBadge);
   const page = document.getElementById('page'); if (!page) return;
   new MutationObserver(() => { const k = page.innerHTML.length + ':' + !!document.getElementById('cartBtn'); if (k !== mark) { mark = k; inject(); } }).observe(page, { childList: true, subtree: true });
   inject();
+})();
+
+
+/* =====================================================================================================
+   Week 5 additions (appended, nothing above is modified except the Feedback link in the navbar)
+   (1) page tracking for the admin dashboard   (2) the SkillTrail chatbot widget
+   ===================================================================================================== */
+(function trackPage() {
+  const keep = new URLSearchParams(location.search).get('id'); // never send tokens or codes from the query string, only ?id=
+  const url = location.pathname + (keep && /^\d{1,9}$/.test(keep) ? '?id=' + keep : '');
+  const send = () => api('/track/page', 'POST', { url, title: document.title }).catch(() => { });
+  if (document.readyState === 'complete') send(); else window.addEventListener('load', send, { once: true });
+})();
+
+(function chatbot() {
+  if (document.getElementById('stChat')) return;
+  const history = []; // last turns sent back to the server so follow-up questions work
+  const SUGGEST = ['Which courses are free?', 'How do I enroll?', 'How do I reset my password?', 'How do I pay for a course?'];
+  const WELCOME = 'Hi! I am Trail, the SkillTrail assistant. Ask me about courses, enrolling, payment, quizzes or your account.';
+
+  // Look and feel reuse the site's own tokens (--grad, --brand1/2, Poppins, glass panels), dark by default with a light-theme override.
+  document.head.insertAdjacentHTML('beforeend', `<style>
+#stChatBtn{position:fixed;left:20px;bottom:20px;z-index:1080;width:60px;height:60px;border:0;border-radius:50%;display:grid;place-items:center;
+  background:var(--grad);color:#fff;font-size:26px;cursor:pointer;box-shadow:0 10px 28px rgba(109,93,252,.55);transition:transform .25s,box-shadow .25s}
+#stChatBtn:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 14px 34px rgba(255,95,162,.5)}
+#stChatBtn::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--brand2);opacity:0;animation:stPulse 2.8s ease-out infinite;pointer-events:none}
+#stChatBtn.open::after{display:none}
+@keyframes stPulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.6);opacity:0}}
+
+#stChat{position:fixed;left:20px;bottom:92px;z-index:1080;width:380px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 116px);
+  display:flex;flex-direction:column;overflow:hidden;border-radius:22px;color:var(--bs-body-color);font-family:inherit;
+  background:rgba(18,20,44,.95);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.1);box-shadow:0 28px 70px rgba(0,0,0,.55),0 0 0 1px rgba(109,93,252,.18);
+  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(14px) scale(.97);transform-origin:bottom left;
+  transition:opacity .22s,transform .22s,visibility .22s}
+#stChat.open{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+
+#stChat .ch-head{position:relative;display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--grad);color:#fff}
+#stChat .ch-head::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 88% -10%,rgba(255,255,255,.32),transparent 55%);pointer-events:none}
+#stChat .ch-av{position:relative;z-index:1;flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:22px;
+  background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+#stChat .ch-t{position:relative;z-index:1;flex:1;min-width:0;line-height:1.25}
+#stChat .ch-t b{display:block;font-size:16px;font-weight:700;letter-spacing:.2px}
+#stChat .ch-t small{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.92}
+#stChat .ch-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.28)}
+#stChat .ch-head button{position:relative;z-index:1;flex:none;width:32px;height:32px;border:0;border-radius:10px;display:grid;place-items:center;
+  background:rgba(255,255,255,.18);color:#fff;font-size:15px;cursor:pointer;transition:background .2s}
+#stChat .ch-head button:hover{background:rgba(255,255,255,.32)}
+
+#stChatLog{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px 14px 8px;scroll-behavior:smooth;
+  scrollbar-width:thin;scrollbar-color:rgba(109,93,252,.55) transparent}
+#stChat .mrow{display:flex;align-items:flex-end;gap:8px;animation:stIn .25s ease-out}
+#stChat .mrow.u{justify-content:flex-end}
+@keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#stChat .mav{flex:none;width:28px;height:28px;border-radius:10px;display:grid;place-items:center;background:var(--grad);color:#fff;font-size:14px;box-shadow:0 4px 12px rgba(109,93,252,.4)}
+#stChat .m{max-width:80%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#stChat .m.b{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);border-bottom-left-radius:6px}
+#stChat .m.u{background:var(--grad);color:#fff;border-bottom-right-radius:6px;box-shadow:0 6px 18px rgba(109,93,252,.38)}
+#stChat .m.x{background:rgba(255,95,162,.12);border:1px solid rgba(255,95,162,.5);border-bottom-left-radius:6px}
+#stChat .m.x i{color:var(--brand2)}
+#stChat .m.e{background:rgba(220,53,69,.14);border:1px solid rgba(220,53,69,.45);color:#ff8a96;border-bottom-left-radius:6px}
+#stChat .dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--brand2);opacity:.35;animation:stDot 1s infinite}
+#stChat .dots span:nth-child(2){animation-delay:.15s;background:var(--brand1)}#stChat .dots span:nth-child(3){animation-delay:.3s;background:var(--brand3)}
+@keyframes stDot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+
+#stChat .chips{flex:none;display:flex;gap:8px;padding:8px 14px 10px;overflow-x:auto;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
+#stChat .chips::-webkit-scrollbar{display:none}
+#stChat .chips button{flex:none;white-space:nowrap;padding:6px 13px;border-radius:999px;font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer;color:inherit;
+  border:1px solid rgba(109,93,252,.55);background:rgba(109,93,252,.14);transition:background .2s,color .2s,transform .2s,border-color .2s}
+#stChat .chips button:hover:not(:disabled){background:var(--grad);border-color:transparent;color:#fff;transform:translateY(-1px)}
+#stChat .chips button:disabled{opacity:.45;cursor:default}
+
+#stChat form{flex:none;display:flex;align-items:center;gap:8px;padding:10px 14px 6px;border-top:1px solid rgba(255,255,255,.08)}
+#stChat #stChatIn{flex:1;min-width:0;height:42px;padding:0 16px;border-radius:999px;font-family:inherit;font-size:14px;color:inherit;outline:0;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);transition:border-color .2s,box-shadow .2s}
+#stChat #stChatIn::placeholder{color:rgba(255,255,255,.45)}
+#stChat #stChatIn:focus{border-color:var(--brand1);box-shadow:0 0 0 3px rgba(109,93,252,.28)}
+#stChat #stChatSend{flex:none;width:42px;height:42px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#fff;font-size:16px;cursor:pointer;
+  box-shadow:0 6px 16px rgba(109,93,252,.45);transition:transform .2s,box-shadow .2s,opacity .2s}
+#stChat #stChatSend:hover:not(:disabled){transform:scale(1.08);box-shadow:0 8px 20px rgba(255,95,162,.5)}
+#stChat #stChatSend:disabled{opacity:.5;cursor:default}
+#stChat .ch-foot{flex:none;padding:0 14px 10px;text-align:center;font-size:11px;opacity:.55}
+
+html[data-bs-theme="light"] #stChat{background:rgba(255,255,255,.97);border-color:rgba(26,31,61,.12);box-shadow:0 24px 60px rgba(60,60,120,.25),0 0 0 1px rgba(109,93,252,.12)}
+html[data-bs-theme="light"] #stChat .m.b{background:rgba(109,93,252,.07);border-color:rgba(26,31,61,.1)}
+html[data-bs-theme="light"] #stChat .m.x{background:rgba(255,95,162,.1)}
+html[data-bs-theme="light"] #stChat .m.e{background:rgba(220,53,69,.08);color:#b42336}
+html[data-bs-theme="light"] #stChat .chips button{background:rgba(109,93,252,.08)}
+html[data-bs-theme="light"] #stChat form{border-top-color:rgba(26,31,61,.1)}
+html[data-bs-theme="light"] #stChat #stChatIn{background:#fff;border-color:rgba(26,31,61,.18)}
+html[data-bs-theme="light"] #stChat #stChatIn::placeholder{color:rgba(26,31,61,.45)}
+
+@media (max-width:480px){#stChat{left:12px;bottom:84px;width:calc(100vw - 24px)}#stChatBtn{left:12px;bottom:14px}}
+@media (prefers-reduced-motion:reduce){#stChat,#stChat .mrow,#stChatBtn,#stChatBtn::after,#stChat .dots span{animation:none;transition:none}}
+</style>`);
+
+  document.body.insertAdjacentHTML('beforeend', `
+<button id="stChatBtn" type="button" aria-label="Open the SkillTrail assistant" title="Ask Trail"><i class="bi bi-chat-dots-fill"></i></button>
+<div id="stChat" role="dialog" aria-label="SkillTrail assistant">
+  <div class="ch-head">
+    <span class="ch-av"><i class="bi bi-mortarboard-fill"></i></span>
+    <div class="ch-t"><b>Trail</b><small><i class="ch-dot"></i>SkillTrail assistant</small></div>
+    <button type="button" id="stChatReset" aria-label="Start a new chat" title="New chat"><i class="bi bi-arrow-counterclockwise"></i></button>
+    <button type="button" id="stChatX" aria-label="Close chat" title="Close"><i class="bi bi-x-lg"></i></button>
+  </div>
+  <div id="stChatLog" role="log" aria-live="polite"></div>
+  <div class="chips" id="stChatChips">${SUGGEST.map(q => `<button type="button">${esc(q)}</button>`).join('')}</div>
+  <form id="stChatForm" autocomplete="off">
+    <input id="stChatIn" maxlength="500" placeholder="Ask about SkillTrail..." aria-label="Your question">
+    <button id="stChatSend" aria-label="Send"><i class="bi bi-send-fill"></i></button>
+  </form>
+  <div class="ch-foot">Trail only answers questions about SkillTrail</div>
+</div>`);
+
+  const btn = document.getElementById('stChatBtn'), box = document.getElementById('stChat'), log = document.getElementById('stChatLog'),
+    chips = document.getElementById('stChatChips'), input = document.getElementById('stChatIn'), send = document.getElementById('stChatSend');
+  const AV = '<span class="mav"><i class="bi bi-mortarboard-fill"></i></span>';
+
+  // kind: u = visitor, b = Trail, x = Trail refused (off topic), e = error
+  function add(kind, text) {
+    const row = document.createElement('div'); row.className = 'mrow ' + (kind === 'u' ? 'u' : 'b');
+    const bub = document.createElement('div'); bub.className = 'm ' + kind;
+    bub.innerHTML = (kind === 'x' ? '<i class="bi bi-shield-exclamation me-1"></i>' : '') + esc(text).replace(/\n/g, '<br>');
+    if (kind !== 'u') row.insertAdjacentHTML('afterbegin', AV);
+    row.appendChild(bub); log.appendChild(row); log.scrollTop = log.scrollHeight; return row;
+  }
+  function typing() {
+    const row = document.createElement('div'); row.className = 'mrow b';
+    row.innerHTML = AV + '<div class="m b"><span class="dots"><span></span><span></span><span></span></span></div>';
+    log.appendChild(row); log.scrollTop = log.scrollHeight; return row;
+  }
+  const busy = on => { send.disabled = on; chips.querySelectorAll('button').forEach(b => b.disabled = on); };
+
+  function open() {
+    box.classList.add('open'); btn.classList.add('open'); btn.innerHTML = '<i class="bi bi-chevron-down"></i>'; btn.setAttribute('aria-label', 'Close the SkillTrail assistant');
+    if (!log.children.length) add('b', WELCOME);
+    setTimeout(() => input.focus(), 250);
+  }
+  function close() {
+    box.classList.remove('open'); btn.classList.remove('open'); btn.innerHTML = '<i class="bi bi-chat-dots-fill"></i>'; btn.setAttribute('aria-label', 'Open the SkillTrail assistant');
+  }
+  btn.onclick = () => box.classList.contains('open') ? close() : open();
+  document.getElementById('stChatX').onclick = close;
+  document.getElementById('stChatReset').onclick = () => { log.innerHTML = ''; history.length = 0; add('b', WELCOME); input.focus(); };
+  box.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
+
+  // the suggestions stay visible all the time: clicking one asks it and leaves the chip in place
+  chips.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) ask(b.textContent); });
+  chips.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { chips.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  document.getElementById('stChatForm').onsubmit = e => { e.preventDefault(); ask(input.value); };
+
+  async function ask(text) {
+    text = text.trim(); if (!text || send.disabled) return;
+    input.value = ''; add('u', text); busy(true);
+    const wait = typing();
+    try {
+      const r = await api('/chat', 'POST', { message: text, history: history.slice(-6) });
+      wait.remove(); add(r.blocked ? 'x' : 'b', r.reply);
+      history.push({ role: 'user', text }, { role: 'assistant', text: r.reply });
+    } catch (x) { wait.remove(); add('e', x.message || 'The assistant is not available right now.'); }
+    finally { busy(false); input.focus(); }
+  }
 })();

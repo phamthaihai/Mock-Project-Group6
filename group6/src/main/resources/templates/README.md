@@ -5,8 +5,9 @@
   $env:Path = "$env:JAVA_HOME\bin;$env:Path"
   $env:SKILLTRAIL_DB_USERNAME = "sa"
   $env:SKILLTRAIL_DB_PASSWORD = "your-db-password"
-  $env:SKILLTRAIL_JWT_SECRET = "at-least-32-random-characters-here"
-  .\mvnw.cmd spring-boot:run
+  $env:SKILLTRAIL_AI_PROVIDER = "gemini"
+  $env:SKILLTRAIL_AI_API_KEY  = "google-ai-studio-key"
+  .\mvnw.cmd clean spring-boot:run
   ```
 - From the 2nd time in the same terminal: `.\mvnw.cmd spring-boot:run`
 
@@ -17,3 +18,4 @@
 ## Admin Account:
 - Email: admin@gmail.com
 - Password: 123456
+
