@@ -1,0 +1,780 @@
+{
+ "version": 1,
+ "note": "Seed data for the skill assessments. Loaded once at startup (SkillSchema); a skill is only seeded while it has no questions yet. level: 1 easy, 2 medium, 3 hard. answer = index of the correct option.",
+ "skills": [
+  {
+   "category": "Programming",
+   "name": "Programming & Web",
+   "description": "Write, ship and maintain code: web pages, Java back ends, APIs and DevOps.",
+   "icon": "bi-code-slash",
+   "color": "#6d5dfc",
+   "questions": [
+    {
+     "q": "Which language is used to define the structure and content of a web page?",
+     "level": 1,
+     "options": [
+      "CSS",
+      "HTML",
+      "SQL",
+      "Java"
+     ],
+     "answer": 1,
+     "explain": "HTML marks up headings, paragraphs, links and images. CSS styles them."
+    },
+    {
+     "q": "In Java, which keyword creates a new object from a class?",
+     "level": 1,
+     "options": [
+      "make",
+      "create",
+      "new",
+      "object"
+     ],
+     "answer": 2,
+     "explain": "For example, new ArrayList<>() calls the constructor and returns a new object."
+    },
+    {
+     "q": "What does the Git command \"git commit\" do?",
+     "level": 1,
+     "options": [
+      "Uploads your code to a remote server",
+      "Saves your staged changes as a snapshot in the local history",
+      "Downloads the newest changes",
+      "Deletes the last change"
+     ],
+     "answer": 1,
+     "explain": "A commit records a snapshot locally. git push is what uploads it."
+    },
+    {
+     "q": "Which HTTP status code means the requested resource was not found?",
+     "level": 1,
+     "options": [
+      "200",
+      "301",
+      "404",
+      "500"
+     ],
+     "answer": 2,
+     "explain": "404 means Not Found. 200 is OK, 301 is a redirect and 500 is a server error."
+    },
+    {
+     "q": "In JavaScript, which keyword declares a block-scoped variable that cannot be reassigned?",
+     "level": 2,
+     "options": [
+      "var",
+      "let",
+      "const",
+      "static"
+     ],
+     "answer": 2,
+     "explain": "const cannot be reassigned. let can be, and var is function-scoped."
+    },
+    {
+     "q": "In a REST API, which HTTP method is normally used to create a new resource?",
+     "level": 2,
+     "options": [
+      "GET",
+      "POST",
+      "DELETE",
+      "HEAD"
+     ],
+     "answer": 1,
+     "explain": "POST creates, GET reads, PUT/PATCH update and DELETE removes."
+    },
+    {
+     "q": "In Spring Boot, which annotation marks a class whose methods return JSON directly?",
+     "level": 2,
+     "options": [
+      "@Entity",
+      "@Repository",
+      "@RestController",
+      "@Configuration"
+     ],
+     "answer": 2,
+     "explain": "@RestController combines @Controller and @ResponseBody."
+    },
+    {
+     "q": "What is the difference between a Docker image and a Docker container?",
+     "level": 3,
+     "options": [
+      "They are the same thing",
+      "An image is a read-only template, a container is a running instance of it",
+      "A container is a template, an image is a running process",
+      "An image only exists on Docker Hub"
+     ],
+     "answer": 1,
+     "explain": "You start many containers from one image, like many programs from one installer."
+    },
+    {
+     "q": "What does the React hook useState return?",
+     "level": 3,
+     "options": [
+      "A single value",
+      "A promise",
+      "An array with the current value and a function to update it",
+      "An object with props and children"
+     ],
+     "answer": 2,
+     "explain": "const [count, setCount] = useState(0) destructures that array."
+    },
+    {
+     "q": "A JSON Web Token (JWT) has three Base64URL parts. In which order?",
+     "level": 3,
+     "options": [
+      "payload.header.signature",
+      "header.payload.signature",
+      "signature.header.payload",
+      "header.signature.payload"
+     ],
+     "answer": 1,
+     "explain": "Header (algorithm), payload (claims), then the signature that proves nothing was changed."
+    }
+   ]
+  },
+  {
+   "category": "Data",
+   "name": "Data & Analytics",
+   "description": "Query, analyse and visualise data, and understand the basics of machine learning.",
+   "icon": "bi-bar-chart-line",
+   "color": "#22d3ee",
+   "questions": [
+    {
+     "q": "Which SQL statement reads rows from a table?",
+     "level": 1,
+     "options": [
+      "INSERT",
+      "UPDATE",
+      "SELECT",
+      "CREATE"
+     ],
+     "answer": 2,
+     "explain": "SELECT reads data. INSERT adds rows, UPDATE changes them and CREATE makes objects."
+    },
+    {
+     "q": "What is a primary key used for?",
+     "level": 1,
+     "options": [
+      "Sorting rows alphabetically",
+      "Uniquely identifying each row",
+      "Encrypting the data",
+      "Joining two databases"
+     ],
+     "answer": 1,
+     "explain": "A primary key value is never repeated, so it points to exactly one row."
+    },
+    {
+     "q": "Which chart type is best for showing how a value changes over time?",
+     "level": 1,
+     "options": [
+      "Pie chart",
+      "Treemap",
+      "Line chart",
+      "Venn diagram"
+     ],
+     "answer": 2,
+     "explain": "A line chart makes trends and turning points easy to see."
+    },
+    {
+     "q": "What does the SQL function COUNT(*) return?",
+     "level": 1,
+     "options": [
+      "The sum of all numbers",
+      "The number of rows",
+      "The largest value",
+      "The average value"
+     ],
+     "answer": 1,
+     "explain": "COUNT(*) counts rows. SUM, MAX and AVG work on column values."
+    },
+    {
+     "q": "What does an INNER JOIN return?",
+     "level": 2,
+     "options": [
+      "All rows from both tables",
+      "Only rows with matching values in both tables",
+      "Only the rows of the left table",
+      "Rows that exist in neither table"
+     ],
+     "answer": 1,
+     "explain": "Rows without a match on the join condition are left out."
+    },
+    {
+     "q": "Which clause filters groups AFTER GROUP BY has been applied?",
+     "level": 2,
+     "options": [
+      "WHERE",
+      "HAVING",
+      "ORDER BY",
+      "LIMIT"
+     ],
+     "answer": 1,
+     "explain": "WHERE filters rows before grouping. HAVING filters the aggregated groups."
+    },
+    {
+     "q": "In machine learning, what does supervised learning use?",
+     "level": 2,
+     "options": [
+      "Data without any labels",
+      "Labeled examples (inputs with known answers)",
+      "Only images",
+      "No data at all"
+     ],
+     "answer": 1,
+     "explain": "The model learns the link between inputs and the known answers (labels)."
+    },
+    {
+     "q": "A model scores 99% on training data but only 62% on new data. What is this called?",
+     "level": 3,
+     "options": [
+      "Underfitting",
+      "Overfitting",
+      "Regularization",
+      "Sampling"
+     ],
+     "answer": 1,
+     "explain": "The model memorised the training data instead of learning general patterns."
+    },
+    {
+     "q": "Which language is used to write measures and calculated columns in Power BI?",
+     "level": 3,
+     "options": [
+      "DAX",
+      "HTML",
+      "Bash",
+      "Regex"
+     ],
+     "answer": 0,
+     "explain": "DAX (Data Analysis Expressions) is the formula language of Power BI."
+    },
+    {
+     "q": "Why do we split data into a training set and a test set?",
+     "level": 3,
+     "options": [
+      "To make training faster",
+      "To check how well the model works on data it has not seen",
+      "To remove duplicates",
+      "To reduce the file size"
+     ],
+     "answer": 1,
+     "explain": "Testing on unseen data gives an honest estimate of real-world performance."
+    }
+   ]
+  },
+  {
+   "category": "Design",
+   "name": "Design",
+   "description": "Design usable, good-looking interfaces and graphics people enjoy using.",
+   "icon": "bi-palette",
+   "color": "#ff5fa2",
+   "questions": [
+    {
+     "q": "What is the main goal of UX research?",
+     "level": 1,
+     "options": [
+      "Choosing brand colors",
+      "Understanding users' needs and behavior",
+      "Writing the code",
+      "Setting product prices"
+     ],
+     "answer": 1,
+     "explain": "Research shows what people really need so the design solves real problems."
+    },
+    {
+     "q": "Which color model is used for designs shown on screens?",
+     "level": 1,
+     "options": [
+      "CMYK",
+      "RGB",
+      "Pantone only",
+      "Grayscale only"
+     ],
+     "answer": 1,
+     "explain": "Screens mix red, green and blue light. CMYK is used for print."
+    },
+    {
+     "q": "What is a wireframe?",
+     "level": 1,
+     "options": [
+      "A finished high-fidelity design",
+      "A low-fidelity layout sketch of a screen's structure",
+      "A database diagram",
+      "A logo file"
+     ],
+     "answer": 1,
+     "explain": "Wireframes focus on structure and content, not on colors or style."
+    },
+    {
+     "q": "Which image format supports a transparent background?",
+     "level": 1,
+     "options": [
+      "JPEG",
+      "PNG",
+      "DOCX",
+      "MP4"
+     ],
+     "answer": 1,
+     "explain": "PNG (and SVG or WebP) can be transparent. JPEG cannot."
+    },
+    {
+     "q": "WCAG level AA asks for at least what contrast ratio for normal body text?",
+     "level": 2,
+     "options": [
+      "1.5:1",
+      "3:1",
+      "4.5:1",
+      "21:1"
+     ],
+     "answer": 2,
+     "explain": "4.5:1 for normal text and 3:1 for large text. 21:1 is the maximum (black on white)."
+    },
+    {
+     "q": "Which kind of graphic stays sharp at any size?",
+     "level": 2,
+     "options": [
+      "Raster image (JPEG)",
+      "Vector graphic (SVG or AI)",
+      "Screenshot",
+      "Scanned photo"
+     ],
+     "answer": 1,
+     "explain": "Vectors are described by shapes and math, so they scale without losing quality."
+    },
+    {
+     "q": "Elements placed close together look related. Which Gestalt principle is this?",
+     "level": 2,
+     "options": [
+      "Proximity",
+      "Closure",
+      "Contrast",
+      "Symmetry"
+     ],
+     "answer": 0,
+     "explain": "Proximity: nearby items are seen as a group."
+    },
+    {
+     "q": "Nielsen's heuristic \"visibility of system status\" means...",
+     "level": 3,
+     "options": [
+      "Hiding errors from users",
+      "Always telling users what is going on with timely feedback",
+      "Showing every feature on one screen",
+      "Using only icons"
+     ],
+     "answer": 1,
+     "explain": "Loading bars, confirmations and progress indicators are all examples."
+    },
+    {
+     "q": "In typography, what is kerning?",
+     "level": 3,
+     "options": [
+      "The height of lines",
+      "Adjusting the space between specific pairs of letters",
+      "Choosing a font family",
+      "Making text bold"
+     ],
+     "answer": 1,
+     "explain": "Kerning fixes uneven gaps, for example between A and V."
+    },
+    {
+     "q": "What is the main benefit of using components (symbols) in a design tool?",
+     "level": 3,
+     "options": [
+      "They compress images",
+      "A change to the main component updates all its instances",
+      "They add animations automatically",
+      "They export code automatically"
+     ],
+     "answer": 1,
+     "explain": "Edit once and every copy follows, which keeps designs consistent."
+    }
+   ]
+  },
+  {
+   "category": "Business",
+   "name": "Business & Leadership",
+   "description": "Plan projects, lead teams and present your ideas with confidence.",
+   "icon": "bi-briefcase",
+   "color": "#f59e0b",
+   "questions": [
+    {
+     "q": "In SMART goals, what does the letter M stand for?",
+     "level": 1,
+     "options": [
+      "Motivating",
+      "Measurable",
+      "Marketable",
+      "Manageable"
+     ],
+     "answer": 1,
+     "explain": "SMART: Specific, Measurable, Achievable, Relevant, Time-bound."
+    },
+    {
+     "q": "Which statement best describes a project?",
+     "level": 1,
+     "options": [
+      "Ongoing daily operations",
+      "A temporary effort with a start and an end that creates a unique result",
+      "A permanent department",
+      "A yearly budget"
+     ],
+     "answer": 1,
+     "explain": "Projects end. Operations continue."
+    },
+    {
+     "q": "What is the main purpose of the opening of a presentation?",
+     "level": 1,
+     "options": [
+      "Reading the slides aloud",
+      "Grabbing attention and telling the audience what to expect",
+      "Thanking everyone for ten minutes",
+      "Showing all the data"
+     ],
+     "answer": 1,
+     "explain": "A strong opening earns attention and gives the audience a map of what is coming."
+    },
+    {
+     "q": "The \"triple constraint\" of project management is...",
+     "level": 1,
+     "options": [
+      "Scope, time and cost",
+      "People, process and product",
+      "Plan, do and check",
+      "Risk, quality and speed"
+     ],
+     "answer": 0,
+     "explain": "Changing one of the three usually affects the others."
+    },
+    {
+     "q": "What is the critical path of a project schedule?",
+     "level": 2,
+     "options": [
+      "The cheapest sequence of tasks",
+      "The longest chain of dependent tasks, which sets the minimum project duration",
+      "The path with the most people",
+      "The tasks the manager likes best"
+     ],
+     "answer": 1,
+     "explain": "A delay on the critical path delays the whole project."
+    },
+    {
+     "q": "Who is a stakeholder?",
+     "level": 2,
+     "options": [
+      "Only the project manager",
+      "Anyone who affects or is affected by the project",
+      "Only paying customers",
+      "Only investors"
+     ],
+     "answer": 1,
+     "explain": "Stakeholders include users, sponsors, team members and other affected groups."
+    },
+    {
+     "q": "Which habit makes a speaker sound more confident?",
+     "level": 2,
+     "options": [
+      "Speaking as fast as possible",
+      "Pausing deliberately and keeping eye contact",
+      "Looking at the floor",
+      "Reading from dense slides"
+     ],
+     "answer": 1,
+     "explain": "Pauses give you time to think and give the audience time to absorb."
+    },
+    {
+     "q": "What is scope creep?",
+     "level": 3,
+     "options": [
+      "Finishing earlier than planned",
+      "Uncontrolled growth of requirements without adjusting time or budget",
+      "A type of risk register",
+      "Reducing the team size"
+     ],
+     "answer": 1,
+     "explain": "Manage it with a change-control process."
+    },
+    {
+     "q": "In Scrum, who is responsible for ordering the Product Backlog?",
+     "level": 3,
+     "options": [
+      "Scrum Master",
+      "Product Owner",
+      "Developers",
+      "Stakeholders by vote"
+     ],
+     "answer": 1,
+     "explain": "The Product Owner maximises value by deciding priorities."
+    },
+    {
+     "q": "In a RACI chart, what does the A stand for?",
+     "level": 3,
+     "options": [
+      "Approved",
+      "Accountable",
+      "Assigned",
+      "Aware"
+     ],
+     "answer": 1,
+     "explain": "R = Responsible (does the work), A = Accountable (owns the outcome), C = Consulted, I = Informed."
+    }
+   ]
+  },
+  {
+   "category": "Languages",
+   "name": "Business English",
+   "description": "Communicate clearly in professional English and prepare for the IELTS exam.",
+   "icon": "bi-translate",
+   "color": "#22c55e",
+   "questions": [
+    {
+     "q": "Choose the correct sentence.",
+     "level": 1,
+     "options": [
+      "She go to work by bus every day.",
+      "She goes to work by bus every day.",
+      "She going to work by bus every day.",
+      "She gone to work by bus every day."
+     ],
+     "answer": 1,
+     "explain": "With he/she/it in the present simple, the verb takes -s or -es."
+    },
+    {
+     "q": "Which closing is appropriate for a formal business email?",
+     "level": 1,
+     "options": [
+      "See ya",
+      "Kind regards",
+      "Bye bye",
+      "Cheers mate"
+     ],
+     "answer": 1,
+     "explain": "Kind regards and Best regards are safe, professional choices."
+    },
+    {
+     "q": "What does \"deadline\" mean?",
+     "level": 1,
+     "options": [
+      "A line on a page",
+      "The time by which something must be finished",
+      "A meeting room",
+      "A salary"
+     ],
+     "answer": 1,
+     "explain": "A deadline is the final date or time for finishing a task."
+    },
+    {
+     "q": "What is the past tense of \"go\"?",
+     "level": 1,
+     "options": [
+      "goed",
+      "went",
+      "gone",
+      "going"
+     ],
+     "answer": 1,
+     "explain": "Go is irregular: go, went, gone."
+    },
+    {
+     "q": "Which sentence sounds the most formal?",
+     "level": 2,
+     "options": [
+      "Gimme the report ASAP.",
+      "I am writing to enquire about the status of the report.",
+      "Where's my report?",
+      "Send it now."
+     ],
+     "answer": 1,
+     "explain": "Formal English uses full forms, polite phrases and indirect requests."
+    },
+    {
+     "q": "Choose the correct word: \"If I ___ you, I would accept the offer.\"",
+     "level": 2,
+     "options": [
+      "am",
+      "was",
+      "were",
+      "be"
+     ],
+     "answer": 2,
+     "explain": "In the formal second conditional we use were for every person."
+    },
+    {
+     "q": "In IELTS Academic Writing Task 1, you are asked to...",
+     "level": 2,
+     "options": [
+      "Write a story",
+      "Describe and summarise information from a graph, chart, table or diagram",
+      "Argue for an opinion in 250 words",
+      "Write a formal letter"
+     ],
+     "answer": 1,
+     "explain": "Task 1 (Academic) is about visual information. Task 2 is the opinion essay."
+    },
+    {
+     "q": "What does the idiom \"to touch base\" mean at work?",
+     "level": 3,
+     "options": [
+      "To play sports at work",
+      "To make brief contact to share updates",
+      "To arrive late",
+      "To finish a project"
+     ],
+     "answer": 1,
+     "explain": "For example: Let's touch base on Friday to review progress."
+    },
+    {
+     "q": "Which sentence is grammatically correct (formal English)?",
+     "level": 3,
+     "options": [
+      "Neither of the managers are available.",
+      "Neither of the managers is available.",
+      "Neither of the managers were available.",
+      "Neither of the manager is available."
+     ],
+     "answer": 1,
+     "explain": "Neither takes a singular verb in standard formal English, and managers stays plural."
+    },
+    {
+     "q": "Choose the best word: \"Sales were strong; ___, profits fell because of higher costs.\"",
+     "level": 3,
+     "options": [
+      "Therefore",
+      "Moreover",
+      "Nevertheless",
+      "Similarly"
+     ],
+     "answer": 2,
+     "explain": "Nevertheless signals contrast: strong sales, yet lower profit."
+    }
+   ]
+  },
+  {
+   "category": "Marketing",
+   "name": "Digital Marketing",
+   "description": "Attract, convert and measure customers online with SEO, content and ads.",
+   "icon": "bi-megaphone",
+   "color": "#f97316",
+   "questions": [
+    {
+     "q": "What does SEO stand for?",
+     "level": 1,
+     "options": [
+      "Social Engagement Overview",
+      "Search Engine Optimization",
+      "Site Experience Output",
+      "Sales Email Outreach"
+     ],
+     "answer": 1,
+     "explain": "SEO improves how well your pages rank in search results."
+    },
+    {
+     "q": "What does CTA mean in a marketing message?",
+     "level": 1,
+     "options": [
+      "Cost to Advertise",
+      "Call to Action",
+      "Click-Through Average",
+      "Customer Target Area"
+     ],
+     "answer": 1,
+     "explain": "A CTA tells people what to do next, such as Sign up today."
+    },
+    {
+     "q": "Which metric shows the share of visitors who leave after viewing only one page?",
+     "level": 1,
+     "options": [
+      "Conversion rate",
+      "Bounce rate",
+      "Impressions",
+      "Reach"
+     ],
+     "answer": 1,
+     "explain": "A high bounce rate can mean the page did not match what visitors expected."
+    },
+    {
+     "q": "What does A/B testing compare?",
+     "level": 1,
+     "options": [
+      "Two versions of something to see which performs better",
+      "Two competitors' prices",
+      "Two social networks",
+      "Two email providers"
+     ],
+     "answer": 0,
+     "explain": "Show version A to half the audience and B to the other half, then compare results."
+    },
+    {
+     "q": "How is click-through rate (CTR) calculated?",
+     "level": 2,
+     "options": [
+      "Clicks divided by impressions",
+      "Impressions divided by clicks",
+      "Sales divided by visitors",
+      "Visitors divided by followers"
+     ],
+     "answer": 0,
+     "explain": "CTR = clicks / impressions x 100%."
+    },
+    {
+     "q": "Which is an important on-page SEO element?",
+     "level": 2,
+     "options": [
+      "A clear, keyword-relevant title tag",
+      "The company's founding year",
+      "The number of staff",
+      "The color of the footer"
+     ],
+     "answer": 0,
+     "explain": "The title tag tells search engines and people what the page is about."
+    },
+    {
+     "q": "What is a backlink?",
+     "level": 2,
+     "options": [
+      "A link from another website to yours",
+      "A link to your own homepage in the menu",
+      "A broken link",
+      "A link in an email footer"
+     ],
+     "answer": 0,
+     "explain": "Quality backlinks act as votes of trust for search engines."
+    },
+    {
+     "q": "What is the purpose of a canonical tag (rel=canonical)?",
+     "level": 3,
+     "options": [
+      "To speed up the page",
+      "To tell search engines the preferred URL when content is duplicated",
+      "To block all crawlers",
+      "To add keywords"
+     ],
+     "answer": 1,
+     "explain": "It prevents duplicate-content confusion by naming the main version of a page."
+    },
+    {
+     "q": "ROAS (return on ad spend) is calculated as...",
+     "level": 3,
+     "options": [
+      "Ad spend divided by revenue",
+      "Revenue from ads divided by ad spend",
+      "Clicks divided by ad spend",
+      "Profit divided by impressions"
+     ],
+     "answer": 1,
+     "explain": "A ROAS of 4 means every 1 spent on ads brought back 4 in revenue."
+    },
+    {
+     "q": "In the marketing funnel, which stage comes right after awareness?",
+     "level": 3,
+     "options": [
+      "Retention",
+      "Consideration",
+      "Advocacy",
+      "Loyalty"
+     ],
+     "answer": 1,
+     "explain": "Awareness, then consideration, then conversion, then retention and advocacy."
+    }
+   ]
+  }
+ ]
+}

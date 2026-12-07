@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <style>
+    .opt-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+    .q-card { border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 0.8rem; margin-bottom: 0.8rem; }
+  </style>
+  <title>SkillTrail · Manage personal course</title>
+</head>
+
+<body>
+  <main class="container py-5" style="max-width:980px">
+    <a href="personal-courses.html" class="text-decoration-none" id="backLink"><i class="bi bi-arrow-left"></i> Personal courses</a>
+    <div id="root" class="mt-3"><div class="text-secondary">Loading…</div></div>
+  </main>
+
+  <div class="modal fade" id="lessonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content glass">
+      <div class="modal-header"><h2 class="modal-title h5" id="lmTitle">Lesson</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label" for="lTitle">Lesson title *</label><input class="form-control" id="lTitle" maxlength="150"></div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6"><label class="form-label" for="lType">Type</label>
+            <select class="form-select" id="lType"><option value="TEXT">Study notes (text)</option><option value="VIDEO">Video (link or upload)</option><option value="FILE">File / document link</option></select></div>
+          <div class="col-md-6"><label class="form-label" for="lMin">Minutes</label><input class="form-control" id="lMin" type="number" min="0" value="5"></div>
+        </div>
+        <div class="mb-3" id="lUrlBox"><label class="form-label" for="lUrl">Link (https://…, YouTube, Vimeo) *</label><input class="form-control" id="lUrl" type="url" placeholder="https://..."></div>
+        <div><label class="form-label" for="lText">Notes</label><textarea class="form-control" id="lText" rows="8" placeholder="Write your study notes here"></textarea></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" id="lSave">Save lesson</button></div>
+    </div></div>
+  </div>
+
+  <div class="modal fade" id="quizModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><form class="modal-content glass" id="quizForm">
+      <div class="modal-header"><h2 class="modal-title h5" id="qzHead">Quiz</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-md-6"><label class="form-label" for="qzTitle">Quiz title</label><input id="qzTitle" class="form-control" maxlength="150" required></div>
+          <div class="col-6 col-md-3"><label class="form-label" for="qzPass">Pass score %</label><input id="qzPass" type="number" min="1" max="100" class="form-control" required></div>
+          <div class="col-6 col-md-3"><label class="form-label" for="qzMax">Max attempts <small class="text-secondary">(0 = unlimited)</small></label><input id="qzMax" type="number" min="0" class="form-control"></div>
+        </div>
+        <p class="small text-secondary">Add questions with 2 to 4 options each. Tick the round button next to the correct answer.</p>
+        <div id="qzList"></div>
+        <button type="button" class="btn btn-outline-light btn-sm" id="qzAdd"><i class="bi bi-plus-lg"></i> Add question</button>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-danger me-auto d-none" id="qzDelete"><i class="bi bi-trash"></i> Delete quiz</button><button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save quiz</button></div>
+    </form></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    if (guard('STUDENT', 'ADMIN')) (async () => {
+      const id = +new URLSearchParams(location.search).get('id');
+      const isAdmin = state.user.role === 'ADMIN'; if (isAdmin) { const b = $('#backLink'); b.href = 'admin.html'; b.innerHTML = '<i class="bi bi-arrow-left"></i> Admin'; }
+      const root = $('#root'), modal = bootstrap.Modal.getOrCreateInstance($('#lessonModal'));
+      let course, cats = [], editing = null; // editing = {sectionId} for a new lesson or {lessonId, sectionId} for an existing one
+      const fail = e => toast(e.message || 'Something went wrong', 'danger');
+      if (!id) return root.innerHTML = '<div class="alert alert-warning">No course selected.</div>';
+
+      async function load() {
+        course = await api('/instructor/courses/' + id);
+        document.title = 'SkillTrail · ' + course.title;
+        render();
+      }
+
+      const lessonRow = (s, l, i, n) => `<li class="list-group-item d-flex align-items-center gap-2 bg-transparent">
+        <i class="bi ${l.type === 'VIDEO' ? 'bi-play-circle' : l.type === 'FILE' ? 'bi-file-earmark-text' : 'bi-journal-text'}"></i>
+        <div class="flex-grow-1"><div>${esc(l.title)}</div><div class="small text-secondary">${esc(l.type)} · ${l.minutes} min</div></div>
+        <button class="btn btn-sm btn-outline-light" data-act="lup" data-id="${l.lessonId}" ${i === 0 ? 'disabled' : ''} aria-label="Move up"><i class="bi bi-arrow-up"></i></button>
+        <button class="btn btn-sm btn-outline-light" data-act="ldown" data-id="${l.lessonId}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down"><i class="bi bi-arrow-down"></i></button>
+        <button class="btn btn-sm btn-outline-light" data-act="ledit" data-id="${l.lessonId}" data-sec="${s.sectionId}" aria-label="Edit"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" data-act="ldel" data-id="${l.lessonId}" aria-label="Delete"><i class="bi bi-trash"></i></button></li>`;
+
+      // a course that is already public (or was, and went back for review): the creator's changes are checked by an admin
+      const isPublicCourse = () => course.personal === false;
+      const reviewNote = () => course.status === 'PENDING'
+        ? '<div class="alert alert-warning py-2 small mt-3 mb-0"><i class="bi bi-hourglass-split"></i> <b>Waiting for admin review.</b> Your changes are hidden from learners until an admin approves them. You can keep editing meanwhile.</div>'
+        : course.status === 'REJECTED'
+          ? `<div class="alert alert-danger py-2 small mt-3 mb-0"><b>Not approved:</b> ${esc(course.rejectReason || 'No reason was given.')}<div class="text-secondary">Fix it and save a change. It then goes back to the admin for another review.</div></div>`
+          : '<div class="alert alert-info py-2 small mt-3 mb-0"><i class="bi bi-shield-check"></i> This course is public. When you save a change it goes back to an admin for review and is hidden until it is approved.</div>';
+      // asks once, before the first change that sends a public course back for review
+      async function gate() {
+        if (isAdmin || !isPublicCourse() || course.status !== 'PUBLISHED') return true;
+        return confirmBox('This course is public. If you change it, it goes back to an admin for review and learners cannot see it until it is approved.', { title: 'Send changes for review?', confirmText: 'Continue', danger: false });
+      }
+
+      function render() {
+        const secs = course.sections || [];
+        root.innerHTML = `
+          <div class="mb-4"><span class="eyebrow">PERSONAL STUDY SPACE</span><h1 class="display-6 fw-bold mt-2">${esc(course.title)}</h1>
+            ${visBadge(course.status)}
+            <div class="mt-3 d-flex gap-3 align-items-center flex-wrap">${course.lessonCount ? `<a class="btn btn-primary" href="learn.html?id=${id}"><i class="bi bi-play-fill"></i> Study this course</a>` : ''}
+              ${isAdmin ? '<span class="small text-secondary">Editing as admin.</span>' : isPublicCourse() ? '' : course.lessonCount ? visToggle(course) : '<span class="small text-secondary">Add a lesson to be able to make this course public.</span>'}</div>
+            ${isAdmin ? '' : isPublicCourse() ? reviewNote() : visNote(course)}</div>
+          <section class="glass p-4 mb-4"><h2 class="h5 mb-3">Course details</h2>
+            <div class="mb-3"><label class="form-label" for="cTitle">Title *</label><input class="form-control" id="cTitle" maxlength="150" value="${esc(course.title)}"></div>
+            <div class="mb-3"><label class="form-label" for="cDesc">Description</label><textarea class="form-control" id="cDesc" rows="3">${esc(course.description)}</textarea></div>
+            <div class="row g-3">
+              <div class="col-md-5"><label class="form-label" for="cCat">Category</label><select class="form-select" id="cCat">${cats.map(c => `<option value="${c.categoryId}" ${c.categoryId === course.categoryId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+              <div class="col-md-3"><label class="form-label" for="cLevel">Level</label><select class="form-select" id="cLevel">${['Beginner', 'Intermediate', 'Advanced'].map(v => `<option ${v === course.level ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+              <div class="col-md-4"><label class="form-label" for="cImg">Thumbnail URL</label><input class="form-control" id="cImg" type="url" value="${esc(course.imageUrl || '')}" placeholder="https://..."></div>
+            </div>
+            <button class="btn btn-primary mt-3" data-act="save">Save details</button></section>
+          <section class="mb-4"><div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Sections and lessons</h2></div>
+            ${secs.map(s => `<div class="glass p-3 mb-3"><div class="d-flex gap-3 align-items-center mb-2">
+                <input class="form-control" data-sec-title="${s.sectionId}" maxlength="150" value="${esc(s.title)}" aria-label="Section title">
+                <button class="btn btn-sm btn-outline-light px-3 text-nowrap flex-shrink-0" data-act="srename" data-id="${s.sectionId}">Rename</button>
+                <button class="btn btn-sm btn-outline-danger px-2 flex-shrink-0" data-act="sdel" data-id="${s.sectionId}" aria-label="Delete section"><i class="bi bi-trash"></i></button></div>
+              <ul class="list-group list-group-flush mb-2">${(s.lessons || []).map((l, i, a) => lessonRow(s, l, i, a.length)).join('') || '<li class="list-group-item bg-transparent text-secondary">No lessons yet</li>'}</ul>
+              <div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-light" data-act="ladd" data-id="${s.sectionId}"><i class="bi bi-plus-lg"></i> Add lesson</button>
+                <button class="btn btn-sm btn-outline-info" data-act="quiz" data-id="${s.sectionId}"><i class="bi bi-patch-question"></i> ${s.quiz ? 'Edit quiz' : 'Add quiz'}</button>
+                ${s.quiz ? `<span class="badge bg-info text-dark align-self-center">quiz · ${s.quiz.questionCount ?? s.quiz.questions?.length ?? 0} questions</span>` : ''}</div></div>`).join('') || '<div class="glass p-4 text-secondary mb-3">No sections yet. Add your first section below.</div>'}
+            <div class="input-group"><input class="form-control" id="newSection" maxlength="150" placeholder="New section title"><button class="btn btn-primary" data-act="sadd"><i class="bi bi-plus-lg"></i> Add section</button></div></section>
+          ${isAdmin || course.status === 'PUBLISHED' ? '' : `<section class="glass p-4 border border-danger-subtle"><h2 class="h6 text-danger">Danger zone</h2>
+            <p class="small text-secondary">Deleting this course also deletes your lessons, notes and progress.</p>
+            <button class="btn btn-outline-danger" data-act="cdel"><i class="bi bi-trash"></i> Delete course</button></section>`}`;
+      }
+
+      const findLesson = lid => { for (const s of course.sections) for (const l of s.lessons) if (l.lessonId === lid) return l; };
+      const syncPicker = videoPicker($('#lUrl'), $('#lType'));
+      const syncType = () => { $('#lUrlBox').classList.toggle('d-none', $('#lType').value === 'TEXT'); syncPicker(); };
+      $('#lType').onchange = syncType;
+      function openLesson(sectionId, l) {
+        editing = { sectionId, lessonId: l?.lessonId };
+        $('#lmTitle').textContent = l ? 'Edit lesson' : 'Add lesson';
+        $('#lTitle').value = l?.title || ''; $('#lType').value = l?.type || 'TEXT'; $('#lMin').value = l ? l.minutes : 5;
+        $('#lUrl').value = l?.contentUrl || ''; $('#lText').value = l?.text || ''; syncType(); modal.show();
+      }
+      $('#lSave').onclick = async () => {
+        const body = { title: $('#lTitle').value.trim(), type: $('#lType').value, contentUrl: $('#lUrl').value.trim(), text: $('#lText').value, minutes: +$('#lMin').value || 0, preview: false };
+        if (!body.title) return toast('Lesson title is required', 'danger');
+        if (!await gate()) return;
+        try {
+          if (editing.lessonId) await api('/lessons/' + editing.lessonId, 'PUT', body); else await api('/sections/' + editing.sectionId + '/lessons', 'POST', body);
+          modal.hide(); toast('Lesson saved'); await load();
+        } catch (e) { fail(e); }
+      };
+
+      /* ---------- quiz editor (one quiz per section) ---------- */
+      let qz = null; const quizModal = bootstrap.Modal.getOrCreateInstance($('#quizModal'));
+      const blankQ = () => ({ text: '', options: [{ text: '', correct: true }, { text: '', correct: false }] });
+      function openQuiz(s) {
+        const q = s.quiz;
+        qz = { sectionId: s.sectionId, exists: !!q, questions: q?.questions?.length ? q.questions.map(x => ({ text: x.text, options: x.options.map(o => ({ text: o.text, correct: !!o.correct })) })) : [blankQ()] };
+        $('#qzHead').textContent = 'Quiz · ' + s.title; $('#qzTitle').value = q?.title || s.title + ' quiz'; $('#qzPass').value = q?.passScore ?? 70; $('#qzMax').value = q?.maxAttempts ?? 0;
+        $('#qzDelete').classList.toggle('d-none', !qz.exists); drawQuiz(); quizModal.show();
+      }
+      function drawQuiz() {
+        $('#qzList').innerHTML = qz.questions.map((q, i) => `<div class="q-card"><div class="d-flex gap-2 mb-2"><input class="form-control" data-q="${i}" data-f="text" placeholder="Question ${i + 1}" value="${esc(q.text)}" maxlength="300" aria-label="Question ${i + 1}">
+          <button type="button" class="btn btn-outline-danger btn-sm flex-shrink-0" data-qa="delq" data-q="${i}" ${qz.questions.length < 2 ? 'disabled' : ''} aria-label="Delete question"><i class="bi bi-trash"></i></button></div>
+          ${q.options.map((o, j) => `<div class="opt-row"><input type="radio" class="form-check-input mt-0" name="ok${i}" data-qa="ok" data-q="${i}" data-o="${j}" ${o.correct ? 'checked' : ''} title="Correct answer" aria-label="Correct answer">
+            <input class="form-control form-control-sm" data-q="${i}" data-o="${j}" data-f="otext" placeholder="Option ${j + 1}" value="${esc(o.text)}" maxlength="200" aria-label="Option ${j + 1}">
+            <button type="button" class="btn btn-sm btn-link text-danger" data-qa="delo" data-q="${i}" data-o="${j}" ${q.options.length < 3 ? 'disabled' : ''} aria-label="Remove option"><i class="bi bi-x-lg"></i></button></div>`).join('')}
+          <button type="button" class="btn btn-sm btn-outline-light" data-qa="addo" data-q="${i}" ${q.options.length >= 4 ? 'disabled' : ''}><i class="bi bi-plus"></i> Option</button></div>`).join('');
+      }
+      $('#qzList').addEventListener('input', e => { const t = e.target, i = t.dataset.q; if (t.dataset.f === 'text') qz.questions[i].text = t.value; else if (t.dataset.f === 'otext') qz.questions[i].options[t.dataset.o].text = t.value; });
+      $('#qzList').addEventListener('click', e => {
+        const b = e.target.closest('[data-qa]'); if (!b) return; const a = b.dataset.qa, i = +b.dataset.q, o = +b.dataset.o;
+        if (a === 'ok') { qz.questions[i].options.forEach((x, k) => x.correct = k === o); return; }
+        if (a === 'addo') qz.questions[i].options.push({ text: '', correct: false });
+        else if (a === 'delo') { const was = qz.questions[i].options[o].correct; qz.questions[i].options.splice(o, 1); if (was) qz.questions[i].options[0].correct = true; }
+        else if (a === 'delq') qz.questions.splice(i, 1);
+        drawQuiz();
+      });
+      $('#qzAdd').onclick = () => { qz.questions.push(blankQ()); drawQuiz(); };
+      $('#quizForm').onsubmit = async e => {
+        e.preventDefault();
+        if (qz.questions.some(q => !q.text.trim() || q.options.some(o => !o.text.trim()))) return toast('Fill in every question and option, or remove the empty ones', 'danger');
+        if (!await gate()) return;
+        try {
+          await api('/sections/' + qz.sectionId + '/quiz', 'PUT', { title: $('#qzTitle').value.trim(), passScore: +$('#qzPass').value, maxAttempts: +$('#qzMax').value || 0, questions: qz.questions });
+          quizModal.hide(); await load(); toast(course.personal === false && !isAdmin ? 'Quiz saved. Sent to an admin for review' : 'Quiz saved');
+        } catch (x) { fail(x); }
+      };
+      $('#qzDelete').onclick = async () => {
+        if (!await confirmBox('Delete this quiz? Attempts for it are lost.', { title: 'Delete quiz', confirmText: 'Delete' })) return;
+        if (!await gate()) return;
+        try { await api('/sections/' + qz.sectionId + '/quiz', 'DELETE'); quizModal.hide(); await load(); toast('Quiz deleted', 'info'); } catch (x) { fail(x); }
+      };
+
+      root.addEventListener('change', async ev => {
+        const sw = ev.target.closest('[data-vis]'); if (!sw) return;
+        sw.disabled = true; const c = await changeVisibility(sw); sw.disabled = false;
+        if (c) try { await load(); } catch (e) { fail(e); }
+      });
+
+      root.addEventListener('click', async ev => {
+        const b = ev.target.closest('[data-act]'); if (!b) return;
+        const act = b.dataset.act, n = +b.dataset.id;
+        if (!['ladd', 'ledit', 'quiz'].includes(act) && !await gate()) return;
+        try {
+          if (act === 'save') {
+            const title = $('#cTitle').value.trim(); if (!title) return toast('Title is required', 'danger');
+            await api('/courses/' + id, 'PUT', { title, description: $('#cDesc').value, categoryId: +$('#cCat').value, level: $('#cLevel').value, imageUrl: $('#cImg').value.trim() });
+            await load(); toast(course.personal === false && !isAdmin ? 'Saved. Sent to an admin for review' : 'Course saved');
+          } else if (act === 'sadd') {
+            const t = $('#newSection').value.trim(); if (!t) return toast('Section title is required', 'danger');
+            await api('/courses/' + id + '/sections', 'POST', { title: t }); await load();
+          } else if (act === 'srename') {
+            const t = $(`[data-sec-title="${n}"]`).value.trim(); if (!t) return toast('Section title is required', 'danger');
+            await api('/sections/' + n, 'PUT', { title: t }); toast('Section renamed'); await load();
+          } else if (act === 'sdel') {
+            if (await confirmBox('Delete this section and all of its lessons?', { title: 'Delete section', confirmText: 'Delete' })) { await api('/sections/' + n, 'DELETE'); await load(); }
+          } else if (act === 'quiz') openQuiz(course.sections.find(x => x.sectionId === n));
+          else if (act === 'ladd') openLesson(n);
+          else if (act === 'ledit') openLesson(+b.dataset.sec, findLesson(n));
+          else if (act === 'ldel') {
+            if (await confirmBox('Delete this lesson?', { title: 'Delete lesson', confirmText: 'Delete' })) { await api('/lessons/' + n, 'DELETE'); await load(); }
+          } else if (act === 'lup' || act === 'ldown') { await api('/lessons/' + n + '/move', 'POST', { direction: act === 'lup' ? -1 : 1 }); await load(); }
+          else if (act === 'cdel') {
+            if (await confirmBox('Delete this personal course and your progress in it? This cannot be undone.', { title: 'Delete personal course', confirmText: 'Delete' })) {
+              await api('/courses/' + id, 'DELETE'); flash('Personal course deleted'); location.href = 'personal-courses.html';
+            }
+          }
+        } catch (e) { fail(e); }
+      });
+
+      try { cats = await api('/categories'); await load(); }
+      catch (e) { root.innerHTML = `<div class="alert alert-warning">${esc(e.status === 403 || e.status === 404 ? 'You cannot edit this course. Only an admin or the creator can.' : (e.message || 'Could not load the course'))}</div>`; }
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <link href="css/sessions.css" rel="stylesheet">
+  <title>SkillTrail - Sharing Sessions</title>
+</head>
+
+<body>
+  <main class="flex-grow-1 container py-4" id="page">
+    <div class="text-center p-5">
+      <div class="spinner-border"></div>
+    </div>
+  </main>
+
+  <div class="modal fade" id="ssModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="ssTitle"></h5><button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="ssBody"></div>
+          <div class="ss-err" id="ssErr" role="alert"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" id="ssSave">Save</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    /* Skill-sharing sessions with live booking.
+       Data:  GET /api/sessions   (guests may read; admins also get the attendee names)
+       Live:  GET /api/sessions/stream  (Server-Sent Events: "update" whenever any slot changes, "presence" = open pages)
+       Student: POST/DELETE /api/sessions/slots/{id}/book      Admin: POST /api/sessions, POST /api/sessions/{id}/slots,
+                PUT/DELETE /api/sessions/slots/{id}, DELETE /api/sessions/{id}, DELETE /api/sessions/slots/{id}/bookings/{userId}
+       Open the page as an admin in one browser and as a student in another: a booking shows up in both without a reload. */
+    (() => {
+      const role = () => state.user?.role || 'GUEST';
+      const isAdmin = () => role() === 'ADMIN', isStudent = () => role() === 'STUDENT';
+      let data = null, online = 0, live = false, busy = false, again = false, shellDone = false;
+      const openSlots = new Set(), flash = new Set(), feed = []; let filter = 'all', q = '';
+      const modal = new bootstrap.Modal('#ssModal');
+
+      /* ---------- formatting ---------- */
+      const day = ts => new Date(ts).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const until = (ts, min) => new Date(new Date(ts).getTime() + min * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const seats = n => n + (n === 1 ? ' seat' : ' seats');
+      const isOnline = v => /online|zoom|meet|teams|discord/i.test(v || '');
+      const tile = ts => { const d = new Date(ts); return `<div class="ss-date"><small>${esc(d.toLocaleString([], { month: 'short' }))}</small><b>${d.getDate()}</b><small>${esc(d.toLocaleString([], { weekday: 'short' }))}</small></div>`; };
+      const startsIn = ts => { const m = Math.round((new Date(ts) - Date.now()) / 60000); if (m < -90) return ''; if (m <= 0) return 'Happening now'; if (m < 60) return 'Starts in ' + m + ' min'; if (m < 1440) return 'Starts in ' + Math.round(m / 60) + ' h'; const d = Math.round(m / 1440); return 'In ' + d + (d === 1 ? ' day' : ' days'); };
+      const allSlots = () => data.events.flatMap(e => e.slots);
+      const ended = s => new Date(s.startsAt).getTime() + s.durationMin * 60000 < Date.now();
+      const initials = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      const stamp = ts => ts ? new Date(ts).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      const icsTime = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+      function download(name, text, type) {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const findEvent = id => data.events.find(e => e.eventId === +id);
+
+      /* ---------- the page frame (built once) ---------- */
+      function shell() {
+        const who = { ADMIN: 'Admin: you manage sessions and slots', STUDENT: 'Student: book a seat', GUEST: 'Guest: log in to book' }[role()];
+        $('#page').innerHTML = `
+          <div class="glass ss-hero">
+            <div class="ss-hero-text"><span class="eyebrow">Live booking</span><h1>Skill sharing sessions</h1>
+              <p>Learn from your peers. Pick a venue and a time, grab a seat, and watch the seats fill up live in every browser, no reload needed.</p></div>
+            <div class="ss-side"><span id="ssLive" class="ss-live"><i></i><span></span></span>
+              <span class="ss-role"><i class="bi bi-person-circle"></i> ${esc(who)}</span>
+              ${isAdmin() ? '<button class="btn btn-primary" data-act="newEvent"><i class="bi bi-plus-lg"></i> New session</button>' : ''}</div>
+          </div>
+          <div id="ssStats" class="ss-stats"></div>
+          <div class="ss-bar-row"><div id="ssFilters" class="ss-filters" role="tablist"></div>
+            <label class="ss-search"><i class="bi bi-search"></i><input id="ssSearch" type="search" placeholder="Search title, topic, host or venue" aria-label="Search sessions"></label>
+            <details class="ss-feedbox"><summary><i class="bi bi-activity"></i> Live activity</summary><ul id="ssFeed" class="ss-feed" aria-live="polite"></ul></details></div>
+          <div id="ssList"></div>`;
+        shellDone = true;
+        renderLive();
+      }
+
+      function renderStats() {
+        const el = $('#ssStats'); if (!el) return;
+        const sl = allSlots(), upcoming = sl.filter(s => new Date(s.startsAt).getTime() + s.durationMin * 60000 > Date.now());
+        const left = upcoming.reduce((t, s) => t + s.left, 0), mine = sl.filter(s => s.mine).length, booked = sl.reduce((t, s) => t + s.booked, 0);
+        const t = (icon, n, label) => `<div class="glass ss-stat"><i class="bi bi-${icon}"></i><div><b>${n}</b><small>${label}</small></div></div>`;
+        el.innerHTML = t('calendar-event', data.events.length, data.events.length === 1 ? 'session' : 'sessions') + t('geo-alt', upcoming.length, 'time slots')
+          + t('ticket-perforated', left, 'seats open') + (isStudent() ? t('bookmark-check', mine, 'your bookings') : t('people', booked + (isAdmin() ? ' · ' + Math.round(booked / Math.max(1, sl.reduce((a, s) => a + s.capacity, 0)) * 100) + '%' : ''), isAdmin() ? 'seats booked · fill rate' : 'seats booked'));
+      }
+
+      function renderFilters() {
+        const el = $('#ssFilters'); if (!el) return;
+        const tabs = [{ k: 'all', l: 'All sessions' }, { k: 'open', l: 'Seats available' }];
+        if (isStudent()) tabs.push({ k: 'mine', l: 'My bookings' });
+        const sl = allSlots(), n = { all: sl.length, open: sl.filter(s => s.left > 0 && !ended(s)).length, mine: sl.filter(s => s.mine).length };
+        el.innerHTML = tabs.map(({ k, l }) => `<button type="button" role="tab" aria-selected="${filter === k}" class="ss-tab${filter === k ? ' on' : ''}" data-filter="${k}">${l} <span class="ss-count">${n[k]}</span></button>`).join('');
+      }
+
+      function renderLive() {
+        const el = $('#ssLive'); if (!el) return;
+        el.classList.toggle('on', live);
+        el.lastElementChild.textContent = live ? 'Live' + (online > 1 ? ' · ' + online + ' watching' : '') : 'Reconnecting…';
+      }
+
+      function renderFeed() {
+        const el = $('#ssFeed'); if (!el) return;
+        el.innerHTML = feed.map(f => `<li><time>${f.t}</time><span>${esc(f.msg)}</span></li>`).join('');
+      }
+
+      /* ---------- session cards ---------- */
+      function slotHtml(ev, s) {
+        const over = ended(s), pct = s.capacity ? Math.round(s.booked / s.capacity * 100) : 0, level = s.left === 0 ? 'full' : pct >= 70 ? 'hot' : 'ok';
+        let act = '';
+        if (isAdmin()) {
+          act = `<button class="btn btn-sm btn-outline-light" data-act="people" data-slot="${s.slotId}" title="Who booked"><i class="bi bi-people"></i> ${s.booked}</button>
+                 <button class="btn btn-sm btn-outline-light" data-act="editSlot" data-slot="${s.slotId}" title="Edit slot"><i class="bi bi-pencil"></i></button>
+                 <button class="btn btn-sm btn-outline-danger" data-act="delSlot" data-slot="${s.slotId}" title="Delete slot"><i class="bi bi-trash"></i></button>`;
+        } else if (isStudent()) {
+          if (s.mine) act = `<span class="ss-badge"><i class="bi bi-check2-circle"></i> Booked</span><button class="btn btn-sm btn-outline-light" data-act="ics" data-slot="${s.slotId}" title="Add to calendar"><i class="bi bi-calendar-plus"></i></button>${over ? '' : `<button class="btn btn-sm btn-outline-light" data-act="cancel" data-slot="${s.slotId}">Cancel</button>`}`;
+          else if (over) act = '<button class="btn btn-sm btn-secondary" disabled>Ended</button>';
+          else if (s.left === 0) act = '<button class="btn btn-sm btn-secondary" disabled>Full</button>';
+          else if (ev.myBooking) act = `<button class="btn btn-sm btn-outline-info" data-act="book" data-slot="${s.slotId}">Move here</button>`;
+          else act = `<button class="btn btn-sm btn-primary" data-act="book" data-slot="${s.slotId}">Book seat</button>`;
+        } else {
+          act = over ? '<button class="btn btn-sm btn-secondary" disabled>Ended</button>' : s.left === 0 ? '<button class="btn btn-sm btn-secondary" disabled>Full</button>' : '<a class="btn btn-sm btn-primary" href="login.html?next=sessions.html">Log in to book</a>';
+        }
+        const people = isAdmin() && openSlots.has(s.slotId)
+          ? '<div class="ss-people">' + (s.attendees.length ? s.attendees.map(a => `<span class="ss-person"><span class="ss-av">${esc(initials(a.name))}</span><span class="ss-pn"><b>${esc(a.name)}</b> <small>${esc(a.email)}</small>${a.bookedAt ? `<small class="ss-when-b">booked ${esc(stamp(a.bookedAt))}</small>` : ''}</span>
+              <button data-act="kick" data-slot="${s.slotId}" data-user="${a.userId}" title="Remove from this slot"><i class="bi bi-x"></i></button></span>`).join('') : '<p class="ss-empty">Nobody has booked this slot yet.</p>') + '</div>' : '';
+        const soon = over ? 'Ended' : startsIn(s.startsAt), online = isOnline(s.venue);
+        return `<div class="ss-slot${s.mine ? ' mine' : ''}${s.left === 0 ? ' full' : ''}${over ? ' past' : ''}${flash.has(s.slotId) ? ' ss-flash' : ''}" data-slot="${s.slotId}">
+          ${tile(s.startsAt)}
+          <div class="ss-info"><b class="ss-venue"><i class="bi bi-${online ? 'camera-video' : 'geo-alt-fill'}"></i> ${esc(s.venue)}</b>
+            <small><i class="bi bi-clock"></i> ${esc(until(s.startsAt, 0))} – ${esc(until(s.startsAt, s.durationMin))} · ${s.durationMin} min</small>
+            ${soon ? `<span class="ss-soon${over ? ' over' : ''}">${esc(soon)}</span>` : ''}</div>
+          <div class="ss-seats"><div class="ss-bar ${level}"><i style="width:${pct}%"></i></div>
+            <small><b>${s.left === 0 ? 'Full' : s.left + ' left'}</b> · ${s.booked}/${s.capacity} booked</small></div>
+          <div class="ss-act">${act}</div>${people}</div>`;
+      }
+
+      function eventHtml(ev) {
+        const mine = ev.slots.find(s => s.slotId === ev.myBooking);
+        const hit = !q || [ev.title, ev.topic, ev.host, ev.description, ...ev.slots.map(s => s.venue)].some(v => (v || '').toLowerCase().includes(q));
+        if (!hit) return '';
+        const slots = ev.slots.filter(s => filter === 'open' ? s.left > 0 && !ended(s) : filter === 'mine' ? s.mine : true);
+        if (!slots.length && filter !== 'all') return '';
+        return `<section class="glass ss-event">
+          <div class="ss-evhead"><div>
+            <div class="ss-meta">${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}<span><i class="bi bi-person-badge"></i> Hosted by ${esc(ev.host)}</span></div>
+            <h2>${esc(ev.title)}</h2>${ev.description ? `<p>${esc(ev.description)}</p>` : ''}</div>
+            ${isAdmin() ? `<div class="ss-tools"><button class="btn btn-sm btn-outline-info" data-act="roster" data-ev="${ev.eventId}"><i class="bi bi-people"></i> Attendees (${ev.slots.reduce((t, s) => t + s.booked, 0)})</button><button class="btn btn-sm btn-outline-light" data-act="addSlot" data-ev="${ev.eventId}"><i class="bi bi-plus-lg"></i> Add slot</button>
+              <button class="btn btn-sm btn-outline-danger" data-act="delEvent" data-ev="${ev.eventId}" title="Delete session"><i class="bi bi-trash"></i></button></div>` : ''}</div>
+          ${mine && isStudent() ? `<div class="ss-mine"><i class="bi bi-check-circle-fill"></i><span>You are booked: <b>${esc(mine.venue)}</b>, ${esc(day(mine.startsAt))}</span><button class="btn btn-sm btn-outline-light ms-auto" data-act="ics" data-slot="${mine.slotId}"><i class="bi bi-calendar-plus"></i> Add to calendar</button></div>` : ''}
+          <div class="ss-slots">${slots.map(s => slotHtml(ev, s)).join('') || '<p class="ss-empty">No slots yet.</p>'}</div></section>`;
+      }
+
+      function renderList() {
+        const el = $('#ssList'); if (!el) return;
+        el.innerHTML = data.events.map(eventHtml).join('') || '<div class="glass ss-event ss-none"><i class="bi bi-calendar2-x"></i><p class="ss-empty">' + (filter === 'all' ? 'No sessions yet.' : 'Nothing matches your search or filter.') + (isAdmin() ? ' Use "New session" to create one.' : ' Check back soon.') + '</p></div>';
+        flash.clear();
+      }
+
+      /* ---------- what changed since the last load (for the highlight and the activity list) ---------- */
+      function log(msg) { feed.unshift({ t: clock(), msg }); feed.length = Math.min(feed.length, 5); }
+      function diff(before, after) {
+        const old = new Map(); before.events.forEach(e => e.slots.forEach(s => old.set(s.slotId, { s, e })));
+        const had = new Set(before.events.map(e => e.eventId)), has = new Set(after.events.map(e => e.eventId)), seen = new Set();
+        after.events.forEach(e => e.slots.forEach(s => {
+          seen.add(s.slotId);
+          const o = old.get(s.slotId), name = s.venue + ' (' + e.title + ')';
+          if (!o) { flash.add(s.slotId); if (had.has(e.eventId)) log('New slot: ' + name); return; }
+          if (s.booked !== o.s.booked) {
+            flash.add(s.slotId);
+            const d = s.booked - o.s.booked;
+            log(d > 0 ? (s.left === 0 ? name + ' is now full' : seats(d) + ' taken at ' + name + ', ' + s.left + ' left') : seats(-d) + ' freed at ' + name + ', ' + s.left + ' left');
+          } else if (s.capacity !== o.s.capacity || s.venue !== o.s.venue || s.startsAt !== o.s.startsAt) { flash.add(s.slotId); log('Slot updated: ' + name); }
+        }));
+        old.forEach((o, id) => { if (!seen.has(id) && has.has(o.e.eventId)) log('Slot removed: ' + o.s.venue + ' (' + o.e.title + ')'); });
+        before.events.forEach(e => { if (!has.has(e.eventId)) log('Session removed: ' + e.title); });
+        after.events.forEach(e => { if (!had.has(e.eventId)) log('New session: ' + e.title); });
+      }
+
+      /* ---------- loading (coalesces bursts of updates into one reload) ---------- */
+      async function load() {
+        if (busy) { again = true; return; }
+        busy = true;
+        try {
+          const d = await api('/sessions');
+          if (data) diff(data, d);
+          data = d;
+          if (!shellDone) shell();
+          renderStats(); renderFilters(); renderFeed(); renderList();
+        } catch (e) {
+          if (!data) $('#page').innerHTML = '<div class="glass ss-event"><p class="ss-empty">Could not load the sessions: ' + esc(e.message || 'network error') + '</p></div>';
+        } finally {
+          busy = false;
+          if (again) { again = false; load(); }
+        }
+      }
+
+      /* ---------- the live connection ---------- */
+      function connect() {
+        const es = new EventSource(CONFIG.API_BASE + '/sessions/stream');
+        es.onopen = () => { live = true; renderLive(); load(); }; // load again on every (re)connect: nothing is missed while offline
+        es.addEventListener('presence', e => { online = JSON.parse(e.data).online; renderLive(); });
+        es.addEventListener('update', () => load());
+        es.onerror = () => { live = false; renderLive(); }; // the browser retries by itself
+      }
+      setInterval(() => { if (!document.hidden) load(); }, 60000); // safety net in case a message is ever lost
+
+      /* ---------- forms in the modal ---------- */
+      const val = id => ($('#' + id)?.value || '').trim();
+      const field = (id, label, type = 'text', value = '', extra = '', cls = '') =>
+        `<div class="${cls}"><label class="form-label small" for="${id}">${label}</label><input class="form-control" id="${id}" type="${type}" value="${esc(value)}" ${extra}></div>`;
+      const slotFields = (s, p = '') => field(p + 'venue', 'Venue', 'text', s.venue || '', 'maxlength="100" placeholder="Room A101 or Online" ', 'wide')
+        + field(p + 'start', 'Starts', 'datetime-local', s.start || '', '') + field(p + 'dur', 'Minutes', 'number', s.dur ?? 90, 'min="15" max="480"')
+        + field(p + 'cap', 'Seats', 'number', s.cap ?? 10, 'min="1" max="500"');
+      const slotBody = p => ({ venue: val(p + 'venue'), startsAt: val(p + 'start'), durationMin: +val(p + 'dur'), capacity: +val(p + 'cap') });
+      const tomorrow9 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return isoLocal(d).slice(0, 16); };
+
+      function ask(title, bodyHtml, save, label = 'Save') {
+        $('#ssTitle').textContent = title; $('#ssBody').innerHTML = bodyHtml; $('#ssErr').textContent = '';
+        const b = $('#ssSave'); b.textContent = label; b.disabled = false;
+        b.onclick = async () => {
+          b.disabled = true; $('#ssErr').textContent = '';
+          try { await save(); modal.hide(); await load(); } catch (e) { $('#ssErr').textContent = e.message || 'Something went wrong'; b.disabled = false; }
+        };
+        modal.show();
+      }
+
+      const findSlot = id => { for (const e of data.events) { const s = e.slots.find(x => x.slotId === +id); if (s) return s; } };
+
+      /* ---------- clicks ---------- */
+      const ACTIONS = {
+        newEvent: () => ask('New sharing session', `<div class="ss-form">${field('ev_title', 'Title', 'text', '', 'maxlength="150" placeholder="SQL Knowledge Sharing Session"', 'wide')}
+          ${field('ev_topic', 'Topic', 'text', '', 'maxlength="80" placeholder="Databases"')}${field('ev_host', 'Host', 'text', state.user?.fullName || '', 'maxlength="100"')}
+          <div class="wide"><label class="form-label small" for="ev_desc">Description</label><textarea class="form-control" id="ev_desc" rows="2" maxlength="1000"></textarea></div>
+          <h6 class="wide">First slot (optional)</h6>${slotFields({ start: tomorrow9() }, 'n_')}</div>`, async () => {
+            const body = { title: val('ev_title'), topic: val('ev_topic'), host: val('ev_host'), description: val('ev_desc') };
+            if (val('n_venue')) body.slots = [slotBody('n_')];
+            await api('/sessions', 'POST', body); toast('Session created');
+          }, 'Create'),
+        addSlot: b => ask('Add a slot', `<div class="ss-form">${slotFields({ start: tomorrow9() })}</div>`, async () => { await api('/sessions/' + b.dataset.ev + '/slots', 'POST', slotBody('')); toast('Slot added'); }, 'Add slot'),
+        editSlot: b => { const s = findSlot(b.dataset.slot); if (!s) return;
+          ask('Edit slot', `<div class="ss-form">${slotFields({ venue: s.venue, start: s.startsAt.slice(0, 16), dur: s.durationMin, cap: s.capacity })}</div>
+            <p class="ss-empty mt-2">${seats(s.booked)} already booked: the capacity cannot go below that.</p>`, async () => { await api('/sessions/slots/' + s.slotId, 'PUT', slotBody('')); toast('Slot updated'); }); },
+        ics: b => { const s = findSlot(b.dataset.slot), ev = data.events.find(e => e.slots.includes(s)); if (!s) return;
+          const st = new Date(s.startsAt), en = new Date(st.getTime() + s.durationMin * 60000);
+          download('skilltrail-session.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkillTrail//Sessions//EN', 'BEGIN:VEVENT', 'UID:slot' + s.slotId + '@skilltrail', 'DTSTAMP:' + icsTime(new Date()),
+            'DTSTART:' + icsTime(st), 'DTEND:' + icsTime(en), 'SUMMARY:' + ev.title.replace(/[,;\n]/g, ' '), 'LOCATION:' + s.venue.replace(/[,;\n]/g, ' '), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), 'text/calendar'); toast('Calendar file downloaded', 'info'); },
+        roster: b => { const ev = findEvent(b.dataset.ev); if (!ev) return;
+          const total = ev.slots.reduce((t, s) => t + s.booked, 0);
+          const body = ev.slots.map(s => `<div class="ss-rs"><div class="ss-rs-h"><b><i class="bi bi-geo-alt-fill"></i> ${esc(s.venue)}</b><small>${esc(day(s.startsAt))} · ${s.booked}/${s.capacity} booked</small></div>`
+            + (s.attendees.length ? `<ol>${s.attendees.map(a => `<li><span class="ss-av">${esc(initials(a.name))}</span><span><b>${esc(a.name)}</b><small>${esc(a.email)}${a.bookedAt ? ' · booked ' + esc(stamp(a.bookedAt)) : ''}</small></span></li>`).join('')}</ol>` : '<p class="ss-empty">Nobody yet.</p>') + '</div>').join('') || '<p class="ss-empty">This session has no slots yet.</p>';
+          ask('Who booked: ' + ev.title, `<p class="ss-empty mb-2">${total} ${total === 1 ? 'person has' : 'people have'} booked in total.</p><div class="ss-roster">${body}</div>`, async () => {
+            const rows = [];
+            rows.push(['Session', 'Venue', 'Starts', 'Name', 'Email', 'Booked at']);
+            ev.slots.forEach(s => s.attendees.forEach(a => rows.push([ev.title, s.venue, s.startsAt.replace('T', ' '), a.name, a.email, (a.bookedAt || '').replace('T', ' ')])));
+            download(ev.title.replace(/\W+/g, '-').toLowerCase() + '-attendees.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv'); toast('Attendee list downloaded', 'info');
+          }, 'Download CSV'); },
+        people: b => { const id = +b.dataset.slot; openSlots.has(id) ? openSlots.delete(id) : openSlots.add(id); renderList(); },
+        delSlot: async b => { if (!confirm('Delete this slot and all its bookings?')) return; await api('/sessions/slots/' + b.dataset.slot, 'DELETE'); toast('Slot deleted', 'info'); await load(); },
+        delEvent: async b => { if (!confirm('Delete this whole session with all its slots and bookings?')) return; await api('/sessions/' + b.dataset.ev, 'DELETE'); toast('Session deleted', 'info'); await load(); },
+        kick: async b => { if (!confirm('Remove this person from the slot?')) return; await api('/sessions/slots/' + b.dataset.slot + '/bookings/' + b.dataset.user, 'DELETE'); toast('Removed from the slot', 'info'); await load(); },
+        book: async b => { await api('/sessions/slots/' + b.dataset.slot + '/book', 'POST'); toast('Seat booked'); await load(); },
+        cancel: async b => { await api('/sessions/slots/' + b.dataset.slot + '/book', 'DELETE'); toast('Booking cancelled', 'info'); await load(); }
+      };
+      document.addEventListener('input', ev => { if (ev.target.id === 'ssSearch') { q = ev.target.value.trim().toLowerCase(); renderList(); } });
+      document.addEventListener('click', ev => { const f = ev.target.closest('[data-filter]'); if (f) { filter = f.dataset.filter; renderFilters(); renderList(); } });
+      setInterval(() => { if (!document.hidden && data) renderList(); }, 60000); // keeps "Starts in ..." fresh
+      document.addEventListener('click', async ev => {
+        const b = ev.target.closest('#page [data-act]'); if (!b || !ACTIONS[b.dataset.act]) return;
+        b.disabled = true;
+        try { await ACTIONS[b.dataset.act](b); } catch (e) { toast(e.message || 'Something went wrong', 'danger'); await load(); } finally { b.disabled = false; }
+      });
+
+      load();
+      connect();
+    })();
+  </script>
+</body>
+
+</html>

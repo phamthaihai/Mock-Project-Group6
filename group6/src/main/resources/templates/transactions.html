@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="js/theme.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+    <link href="css/theme.css" rel="stylesheet">
+    <title>SkillTrail - Transaction history</title>
+    <style>
+        .tx-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.15rem; flex: none; }
+        .tx-ico.up { background: rgba(34, 197, 94, .18); color: #22c55e; }
+        .tx-ico.down { background: rgba(109, 93, 252, .2); color: #a79bff; }
+        .tx-item { display: flex; align-items: center; gap: .9rem; padding: .85rem 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+        .tx-item:first-child { border-top: 0; }
+        .tx-main { min-width: 0; flex: 1; }
+        .tx-main .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tx-amt { text-align: right; white-space: nowrap; font-weight: 700; }
+        .tx-amt.up { color: #22c55e; }
+        .f-chip { border: 1px solid rgba(255, 255, 255, .15); border-radius: 999px; padding: .3rem .95rem; cursor: pointer; user-select: none; font-weight: 600; font-size: .9rem; }
+        .f-chip.active { border-color: var(--brand1); background: rgba(109, 93, 252, .2); }
+        html[data-bs-theme="light"] .tx-item, html[data-bs-theme="light"] .f-chip { border-color: rgba(0, 0, 0, .12); }
+    </style>
+</head>
+
+<body>
+    <main class="flex-grow-1" id="page">
+        <div class="text-center p-5"><div class="spinner-border"></div></div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/common.js"></script>
+    <script>
+        /* transactions.html: every payment of the learner, top-ups and course purchases, newest first. Wrapped in a function so its names never clash with common.js. */
+        (function () {
+            const vnd = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n || 0);
+            const METHOD = { CARD: 'Card', EWALLET: 'E-wallet', BANK: 'Bank transfer', DEMO: 'Demo payment', WALLET: 'SkillTrail balance' };
+            let data = { balance: 0, topUpTotal: 0, spentTotal: 0, items: [] }, filter = 'ALL';
+
+            const row = t => {
+                const up = t.type === 'TOPUP', sub = [new Date(t.createdAt).toLocaleString(), METHOD[t.paymentMethod] || t.paymentMethod].filter(Boolean).join(' · ');
+                const title = esc(t.title || (up ? 'Balance top-up' : 'Course purchase'));
+                return `<div class="tx-item"><div class="tx-ico ${up ? 'up' : 'down'}"><i class="bi ${up ? 'bi-arrow-down-left' : 'bi-bag-check'}"></i></div>
+                  <div class="tx-main"><div class="t">${t.courseId && !up ? `<a class="text-reset text-decoration-none" href="course.html?id=${t.courseId}">${title}</a>` : title}</div><small class="text-secondary">${esc(sub)}</small></div>
+                  <div class="tx-amt ${up ? 'up' : ''}">${up ? '+' : '−'}${vnd(t.amount)}<div class="small fw-normal text-secondary">${up ? 'Top-up' : 'Purchase'}</div></div></div>`;
+            };
+
+            function paintList() {
+                const list = data.items.filter(t => filter === 'ALL' || (filter === 'TOPUP') === (t.type === 'TOPUP'));
+                $('#txList').innerHTML = list.length ? list.map(row).join('') : '<p class="text-center text-secondary py-4 mb-0">No transactions yet.</p>';
+                $$('.f-chip').forEach(c => c.classList.toggle('active', c.dataset.f === filter));
+            }
+
+            function draw() {
+                $('#page').innerHTML = `<div class="container py-5" style="max-width:860px">
+                  <a href="topup.html" class="text-secondary small"><i class="bi bi-arrow-left"></i> Back to top up</a>
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 mb-4"><h2 class="mb-0">Transaction history</h2><a href="topup.html" class="btn btn-primary btn-sm"><i class="bi bi-plus-circle"></i> Top up</a></div>
+                  <div class="row g-3 mb-4">
+                    <div class="col-sm-4"><div class="glass p-3 h-100"><div class="small text-secondary"><i class="bi bi-wallet2"></i> Balance</div><div class="fs-4 fw-bold">${vnd(data.balance)}</div></div></div>
+                    <div class="col-sm-4"><div class="glass p-3 h-100"><div class="small text-secondary"><i class="bi bi-arrow-down-left"></i> Total topped up</div><div class="fs-4 fw-bold text-success">${vnd(data.topUpTotal)}</div></div></div>
+                    <div class="col-sm-4"><div class="glass p-3 h-100"><div class="small text-secondary"><i class="bi bi-bag-check"></i> Total spent on courses</div><div class="fs-4 fw-bold">${vnd(data.spentTotal)}</div></div></div>
+                  </div>
+                  <div class="glass p-4"><div class="d-flex gap-2 flex-wrap mb-2"><span class="f-chip active" data-f="ALL" role="button" tabindex="0">All</span><span class="f-chip" data-f="TOPUP" role="button" tabindex="0">Top-ups</span><span class="f-chip" data-f="PURCHASE" role="button" tabindex="0">Purchases</span></div>
+                  <div id="txList"></div></div></div>`;
+                paintList();
+            }
+
+            $('#page').onclick = e => { const c = e.target.closest('.f-chip'); if (c) { filter = c.dataset.f; paintList(); } };
+            $('#page').onkeydown = e => { const c = e.target.closest && e.target.closest('.f-chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); filter = c.dataset.f; paintList(); } };
+
+            if (guard()) (async () => {
+                try {
+                    if (state.user.role === 'ADMIN') { flash('Admins do not have a balance.', 'info'); return location.href = 'index.html'; }
+                    data = await api('/wallet/history');
+                    draw();
+                } catch (x) { $('#page').innerHTML = '<p class="text-center p-5 mb-0">' + esc(x.message || 'Could not load your transactions') + '</p>'; }
+            })();
+        })();
+    </script>
+</body>
+
+</html>

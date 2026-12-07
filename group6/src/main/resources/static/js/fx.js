@@ -31,6 +31,36 @@
   var fx = d.createElement('div'); fx.className = 'fx'; fx.setAttribute('aria-hidden', 'true'); fx.innerHTML = html;
   var bg = d.querySelector('.bg'); if (bg) bg.insertAdjacentElement('afterend', fx); else d.body.insertBefore(fx, d.body.firstChild);
 
+  /* ---- 1b. page-length decor: the layer above is pinned to the screen, so on a long page (Courses, Skills...) the same few shapes
+     are all you ever see. This layer is as tall as the page and scrolls with it: one soft glow and one small shape every ~760px,
+     sides alternating, on top of a very faint dot texture. It is rebuilt when the page grows (cards loaded later) or is resized. ---- */
+  var doc = d.createElement('div'); doc.className = 'fx-doc'; doc.setAttribute('aria-hidden', 'true');
+  fx.insertAdjacentElement('afterend', doc);
+  var STEP = 760, built = -1;
+  var DECOR = [ // [class, size px] cycled down the page
+    ['sh-ring', 64], ['sh-dots', 110], ['sh-plus', 0], ['sh-hex', 70], ['sh-star', 20], ['sh-ring pink', 44], ['sh-sq', 48], ['sh-star', 16]
+  ];
+  function buildDoc() {
+    var h = Math.max(d.body.offsetHeight, innerHeight), start = Math.round(innerHeight * .55); // the first screen already has the fixed layer
+    var n = Math.min(40, Math.max(0, Math.floor((h - start) / STEP)));
+    doc.style.height = h + 'px';
+    if (n === built) return; built = n;
+    var out = '';
+    for (var i = 0; i < n; i++) {
+      var y = start + i * STEP, left = i % 2 === 0, dc = DECOR[i % DECOR.length], sz = dc[1];
+      out += '<i class="dg ' + 'abc'.charAt(i % 3) + '" style="top:' + y + 'px;' + (left ? 'left' : 'right') + ':-200px"></i>';
+      out += '<i class="sh ' + dc[0] + '" style="top:' + (y + 230 + (i * 97) % 200) + 'px;' + (left ? 'right' : 'left') + ':' + (3 + (i * 5) % 10) + '%;'
+        + (sz ? 'width:' + sz + 'px;height:' + sz + 'px;' : '') + 'animation-delay:-' + ((i * 3) % 11) + 's"></i>';
+    }
+    doc.innerHTML = out;
+  }
+  var docTick = 0;
+  function queueDoc() { if (docTick) return; docTick = requestAnimationFrame(function () { docTick = 0; buildDoc(); }); }
+  buildDoc();
+  addEventListener('resize', queueDoc, { passive: true });
+  addEventListener('load', queueDoc);
+  if ('ResizeObserver' in window) new ResizeObserver(queueDoc).observe(d.body); // fires when page content grows
+
   if (!reduce && fine) {
     var tx = 0, ty = 0, raf = 0;
     addEventListener('pointermove', function (e) {

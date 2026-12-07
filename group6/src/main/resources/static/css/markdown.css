@@ -1,0 +1,46 @@
+/* Rendered lesson text (static/js/markdown.js). Used inside .block on learn.html. New file: only .md and .md-* classes. */
+
+.md { line-height: 1.75; word-wrap: break-word; overflow-wrap: anywhere; }
+.md > :last-child { margin-bottom: 0; }
+
+.md p { margin: 0 0 .95rem; color: #dfe4ff; }
+
+.md .md-h { margin: 1.5rem 0 .6rem; padding-left: .7rem; font-weight: 700; line-height: 1.3; border-left: 4px solid var(--brand1, #6d5dfc); }
+.md h4.md-h { font-size: 1.1rem; }
+.md h5.md-h { font-size: 1rem; }
+.md h6.md-h { font-size: .92rem; opacity: .9; }
+.md > .md-h:first-child { margin-top: .3rem; }
+
+.md ul, .md ol { margin: 0 0 1rem; padding-left: 1.4rem; color: #dfe4ff; }
+.md li { margin: .3rem 0; padding-left: .15rem; }
+.md li::marker { color: var(--brand2, #ff5fa2); font-weight: 700; }
+.md li > ul, .md li > ol { margin: .3rem 0 .2rem; }
+
+.md a { color: var(--brand3, #22d3ee); text-decoration: underline; text-underline-offset: 2px; }
+.md a:hover { color: var(--brand2, #ff5fa2); }
+
+.md code { padding: .12rem .42rem; border-radius: 6px; font-size: .87em; color: #ffd6ea; background: rgba(127, 127, 170, .22); }
+.md pre code { padding: 0; background: none; color: inherit; font-size: inherit; }
+.md .code-wrap { margin: 0 0 1.1rem; }
+.md .code-block { white-space: pre; }
+
+.md blockquote { margin: 0 0 1rem; padding: .6rem 1rem; border-left: 4px solid var(--brand3, #22d3ee); border-radius: 0 10px 10px 0; background: rgba(34, 211, 238, .08); }
+.md blockquote p:last-child { margin-bottom: 0; }
+
+.md .md-hr { margin: 1.4rem 0; border: 0; border-top: 1px solid rgba(127, 127, 170, .4); opacity: 1; }
+
+.md .md-table { margin: 0 0 1.1rem; overflow-x: auto; }
+.md table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.md th, .md td { padding: .5rem .75rem; text-align: left; border: 1px solid rgba(127, 127, 170, .35); }
+.md th { font-weight: 700; background: rgba(127, 127, 170, .18); }
+.md .ta-c { text-align: center; }
+.md .ta-r { text-align: right; }
+
+.md .md-img { display: block; max-width: 100%; height: auto; margin: .4rem 0 1rem; border-radius: 12px; }
+
+html[data-bs-theme="light"] .md p,
+html[data-bs-theme="light"] .md ul,
+html[data-bs-theme="light"] .md ol { color: #2b3052; }
+html[data-bs-theme="light"] .md code { color: #a21d63; background: rgba(109, 93, 252, .12); }
+html[data-bs-theme="light"] .md blockquote { background: rgba(14, 116, 144, .08); }
+html[data-bs-theme="light"] .md a { color: #0e7490; }

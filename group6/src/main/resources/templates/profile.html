@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <style>
+    .gl-warn {
+      padding: 14px;
+      border: 1px solid #f5a623;
+      border-radius: 12px;
+      background: rgba(245, 166, 35, 0.08);
+      color: #f5a623;
+    }
+
+    .gl-hold {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .gl-hold-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0;
+      background: rgba(220, 53, 69, 0.5);
+      transition: width 0s;
+    }
+
+    .gl-hold.holding .gl-hold-fill {
+      width: 100%;
+      transition: width 1.5s linear;
+    }
+
+    .gl-hold-label {
+      position: relative;
+    }
+  </style>
+  <title>SkillTrail - Profile</title>
+  <style>
+    .ach-group { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--bs-secondary-color, #9aa3c7); margin: 1rem 0 .5rem; }
+    .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
+    .ach { text-align: center; padding: .9rem .6rem; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .03); }
+    .ach .medal { width: 62px; height: 62px; margin: 0 auto .5rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem; color: #fff;
+      background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .35), transparent 45%), var(--c); box-shadow: 0 0 0 3px rgba(255, 255, 255, .12), 0 6px 18px color-mix(in srgb, var(--c) 45%, transparent); }
+    .ach.locked .medal { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .35); box-shadow: none; }
+    .ach.locked { opacity: .75; }
+    .ach b { display: block; font-size: .92rem; }
+    .ach small { display: block; color: var(--bs-secondary-color, #9aa3c7); line-height: 1.3; }
+    .ach .progress { height: 5px; margin-top: .5rem; }
+    .ach.is-new { border-color: var(--c); }
+    html[data-bs-theme="light"] .ach { border-color: rgba(0, 0, 0, .1); background: rgba(0, 0, 0, .02); }
+    html[data-bs-theme="light"] .ach.locked .medal { background: rgba(0, 0, 0, .07); color: rgba(0, 0, 0, .3); }
+  </style>
+</head>
+
+<body>
+  <main class="flex-grow-1 container py-5" style="max-width:900px">
+    <div class="row g-4">
+      <div class="col-md-6">
+        <form id="info" class="glass p-4 h-100">
+          <h4 class="mb-3">My Profile</h4>
+          <div class="profile-avatar-wrap mb-3"><img id="avatarPreview" class="profile-avatar"
+              alt="Your profile picture">
+            <div><label for="avatarFile" class="btn btn-outline-light btn-sm"><i class="bi bi-camera"></i> Change
+                picture</label><input id="avatarFile" type="file" accept="image/*" hidden>
+              <div class="small text-secondary mt-1">JPG or PNG</div><button
+                type="button" id="removeAvatar" class="btn btn-link btn-sm text-secondary p-0 mt-1">Remove
+                picture</button>
+            </div>
+          </div>
+          <label class="form-label small">Full name</label><input name="fullName" class="form-control mb-2"
+            maxlength="100" required>
+          <label class="form-label small">Email</label><input name="email" class="form-control mb-3" disabled>
+          <button class="btn btn-primary">Save changes</button>
+        </form>
+      </div>
+      <div class="col-md-6">
+        <form id="gl" class="glass p-4 h-100 d-none" novalidate>
+          <h4 class="mb-3">Linked Google account</h4>
+          <div class="d-flex align-items-center flex-wrap gap-2 mb-3"><span id="glIcon"></span><span id="glEmail" class="fw-semibold"></span><span class="badge text-bg-success">Linked</span></div>
+          <p class="small text-secondary">You can sign in with Google. Unbinding removes Google sign-in from this account; you will log in with your email and password instead.</p>
+          <div id="glPw" class="d-none">
+            <p class="small text-warning">This account has no password yet. Set one so you can still log in after unbinding.</p>
+            <input name="newPassword" type="password" class="form-control mb-2" placeholder="New password (min 6)" minlength="6">
+            <input name="confirm" type="password" class="form-control mb-3" placeholder="Confirm new password">
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="glSave" class="btn btn-primary d-none"><i class="bi bi-key"></i> Save password</button>
+            <button class="btn btn-outline-danger"><i class="bi bi-link-45deg"></i> Unbind Google</button>
+          </div>
+          <div id="glWarn" class="gl-warn d-none mt-3">
+            <p class="small mb-2"><strong>You have no password.</strong> If you unbind Google, you will not be able to log in to this account.</p>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <button type="button" id="glSetPw" class="btn btn-primary btn-sm">Set a password</button>
+              <button type="button" id="glHold" class="btn btn-outline-danger btn-sm gl-hold"><span class="gl-hold-fill"></span><span class="gl-hold-label">Hold to unbind anyway</span></button>
+              <button type="button" id="glCancel" class="btn btn-link btn-sm text-secondary">Cancel</button>
+            </div>
+          </div>
+        </form>
+        <form id="pw" class="glass p-4 h-100">
+          <h4 class="mb-3" id="pwTitle">Change Password</h4>
+          <p id="pwNote" class="small text-secondary d-none">You signed in with Google, so this account has no password yet. Set one if you also want to log in with your email.</p>
+          <input name="currentPassword" id="curPw" type="password" class="form-control mb-2" placeholder="Current password"
+            required>
+          <input name="newPassword" type="password" class="form-control mb-2" placeholder="New password (min 6)"
+            minlength="6" required>
+          <input name="confirm" type="password" class="form-control mb-3" placeholder="Confirm new password" required>
+          <button class="btn btn-primary" id="pwBtn">Update password</button>
+        </form>
+      </div>
+    </div>
+    <div id="walletCard" class="glass p-4 mt-4 d-none d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div><div class="small text-secondary"><i class="bi bi-wallet2"></i> Your balance</div><div class="fs-3 fw-bold" id="walletAmt">–</div></div>
+      <div class="d-flex gap-2 flex-wrap"><a href="transactions.html" class="btn btn-outline-light"><i class="bi bi-clock-history"></i> Transaction history</a><a href="topup.html" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Top up</a></div>
+    </div>
+    <section id="achievements" class="glass p-4 mt-4 d-none">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1"><h4 class="mb-0"><i class="bi bi-award-fill"></i> Achievements</h4><span class="small text-secondary" id="achCount"></span></div>
+      <div class="progress mb-3" style="height:6px"><div class="progress-bar" id="achBar" style="width:0;background:var(--grad,#6d5dfc)"></div></div>
+      <div id="achBody"></div>
+      <p class="small text-secondary mb-0 mt-3">Badges unlock automatically as you learn. Your skill badges (Bronze, Silver, Gold) are on the <a href="skills.html">Skills</a> page.</p>
+    </section>
+    <p class="text-center mt-4"><a href="my-courses.html" class="btn btn-outline-light">Go to My Courses</a></p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let noPw = false;
+    if (guard()) {
+      const paintAvatar = () => { const u = state.user; const img = $('#avatarPreview'); if (u.avatar) { img.src = u.avatar; img.classList.remove('avatar-empty'); } else { img.src = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(u.fullName || 'Learner') + '&background=6658d3&color=fff&size=240'; img.classList.add('avatar-empty'); } };
+      paintAvatar();
+      if (state.user.role === 'STUDENT') api('/wallet').then(w => { $('#walletAmt').textContent = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(w.balance || 0); $('#walletCard').classList.remove('d-none'); }).catch(() => { }); // old backend without /wallet: keep the card hidden
+      if (state.user.role === 'STUDENT') api('/achievements').then(a => {
+        if (!a.items || !a.items.length) return;
+        $('#achCount').textContent = a.earned + ' of ' + a.total + ' unlocked'; $('#achBar').style.width = Math.round(100 * a.earned / a.total) + '%';
+        const groups = []; a.items.forEach(b => { let g = groups.find(x => x.n === b.group); if (!g) groups.push(g = { n: b.group, l: [] }); g.l.push(b); });
+        $('#achBody').innerHTML = groups.map(g => '<div class="ach-group">' + esc(g.n) + '</div><div class="ach-grid">' + g.l.map(b =>
+          '<div class="ach ' + (b.earned ? '' : 'locked') + (b.isNew ? ' is-new' : '') + '" style="--c:' + esc(b.color) + '" title="' + esc(b.description) + '"><div class="medal"><i class="bi ' + (b.earned ? esc(b.icon) : 'bi-lock-fill') + '"></i></div>' +
+          '<b>' + esc(b.name) + '</b><small>' + esc(b.description) + '</small>' + (b.earned ? '<small class="text-success mt-1"><i class="bi bi-check-circle-fill"></i> ' + (b.isNew ? 'Just unlocked!' : 'Unlocked') + '</small>'
+            : '<div class="progress"><div class="progress-bar" style="width:' + Math.round(100 * b.progress / b.target) + '%;background:' + esc(b.color) + '"></div></div><small>' + b.progress + ' / ' + b.target + '</small>') + '</div>').join('') + '</div>').join('');
+        $('#achievements').classList.remove('d-none');
+        if (a.newlyEarned && a.newlyEarned.length) toast('New badge: ' + a.newlyEarned.join(', '));
+        if (location.hash === '#achievements') $('#achievements').scrollIntoView();
+      }).catch(() => { });
+      $('#avatarFile').addEventListener('change', e => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith('image/')) return toast('Choose an image file', 'danger'); if (file.size > 1200 * 1024) return toast('Please choose an image smaller than 1.2 MB', 'warning'); const reader = new FileReader(); reader.onload = async () => { try { await api('/users/me', 'PUT', { fullName: state.user.fullName, avatar: reader.result }); } catch (x) { } setSession({ ...state.user, avatar: reader.result }, state.token); paintAvatar(); toast('Profile picture updated'); }; reader.readAsDataURL(file); });
+      $('#removeAvatar').addEventListener('click', async () => { try { await api('/users/me', 'PUT', { fullName: state.user.fullName, avatar: '' }); } catch (x) { } const { avatar, ...u } = state.user; setSession(u, state.token); paintAvatar(); toast('Profile picture removed', 'info'); });
+      $('#info').onsubmit = async e => {
+        e.preventDefault();
+        try { const u = await api('/users/me', 'PUT', { fullName: e.target.fullName.value }); setSession({ ...state.user, fullName: u.fullName }, state.token); flash('Profile updated!'); location.reload(); }
+        catch (x) { toast(x.message || 'Update failed', 'danger'); }
+      };
+      const glNoPw = () => !$('#glPw').classList.contains('d-none');
+      const glCheckPw = d => (d.newPassword || '').length < 6 ? 'Password must be at least 6 characters' : !/[A-Za-z]/.test(d.newPassword) || !/\d/.test(d.newPassword) ? 'Password needs at least one letter and one number' : d.newPassword !== d.confirm ? 'Passwords do not match' : '';
+      const glUnbind = async (body, msg) => {
+        try {
+          const ur = await api('/users/me/google/unbind', 'POST', body); updateToken(ur?.token);
+          const u = await api('/users/me'), { avatar, ...rest } = state.user; setSession(u.avatar ? { ...rest, avatar: u.avatar } : rest, state.token);
+          flash(msg); location.reload();
+        } catch (x) { toast(x.message || 'Could not unbind Google', 'danger'); }
+      };
+      $('#gl').onsubmit = async e => {
+        e.preventDefault(); const d = formData(e.target);
+        if (glNoPw()) {
+          if (!d.newPassword && !d.confirm) return $('#glWarn').classList.remove('d-none');
+          const bad = glCheckPw(d); if (bad) return toast(bad, 'danger');
+        }
+        if (!await confirmBox('Google sign-in will stop working for this account. You will log in with your email and password.', { title: 'Unbind Google?', confirmText: 'Unbind' })) return;
+        await glUnbind(glNoPw() ? { newPassword: d.newPassword } : {}, 'Google account unbound. Log in with your email and password from now on.');
+      };
+      $('#glSave').onclick = async () => {
+        const d = formData($('#gl')), bad = glCheckPw(d); if (bad) return toast(bad, 'danger');
+        try { await api('/users/me/password', 'PUT', { newPassword: d.newPassword }); flash('Password set! You can now log in with your email too.'); location.reload(); }
+        catch (x) { toast(x.message || 'Could not save password', 'danger'); }
+      };
+      $('#glSetPw').onclick = () => { $('#glWarn').classList.add('d-none'); $('#gl').newPassword.focus(); };
+      $('#glCancel').onclick = () => $('#glWarn').classList.add('d-none');
+      (() => {
+        const btn = $('#glHold'); let timer = null;
+        const stop = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+        const start = e => {
+          if (e.repeat || timer) return; e.preventDefault(); btn.classList.add('holding');
+          timer = setTimeout(() => { stop(); glUnbind({ force: true }, 'Google account unbound. This account has no password, so you can no longer log in to it.'); }, 1500);
+        };
+        btn.addEventListener('pointerdown', start);
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+        btn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') start(e); });
+        btn.addEventListener('keyup', stop); btn.addEventListener('blur', stop);
+      })();
+      $('#pw').onsubmit = async e => {
+        e.preventDefault(); const d = formData(e.target);
+        if (d.newPassword !== d.confirm) return toast('Passwords do not match', 'danger');
+        try { const first = noPw; const pr = await api('/users/me/password', 'PUT', first ? { newPassword: d.newPassword } : { currentPassword: d.currentPassword, newPassword: d.newPassword }); updateToken(pr?.token); if (first) { flash('Password set! You can now log in with your email too.'); return location.reload(); } e.target.reset(); toast('Password updated!'); }
+        catch (x) { toast(x.message || 'Update failed', 'danger'); }
+      };
+      (async () => {
+        try { const u = await api('/users/me'); $('#info').elements.fullName.value = u.fullName || ''; $('#info').elements.email.value = u.email || ''; if (u.googleLinked) { $('#pw').classList.add('d-none'); $('#gl').classList.remove('d-none'); $('#glIcon').innerHTML = GOOGLE_G; $('#glEmail').textContent = u.email || ''; if (u.hasPassword === false) { $('#glPw').classList.remove('d-none'); $('#glSave').classList.remove('d-none'); } if (u.avatar && u.avatar !== state.user.avatar) { setSession({ ...state.user, avatar: u.avatar }, state.token); paintAvatar(); } }
+        else if (u.hasPassword === false) { noPw = true; $('#pwTitle').textContent = 'Set a Password'; $('#pwBtn').textContent = 'Set password'; $('#pwNote').classList.remove('d-none'); const cp = $('#curPw'); cp.required = false; cp.classList.add('d-none'); } const roleEl = $('#role'); if (roleEl) roleEl.textContent = u.role || ''; }
+        catch (x) { toast(x.message || 'Failed to load profile', 'danger'); }
+      })();
+    }
+  </script>
+</body>
+
+</html>

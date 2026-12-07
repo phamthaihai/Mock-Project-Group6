@@ -1,704 +1,336 @@
 package com.mockProject.group6.service;
 
-import com.mockProject.group6.entity.Role;
-import com.mockProject.group6.entity.User;
-import com.mockProject.group6.repository.RoleRepository;
-import com.mockProject.group6.repository.UserRepository;
+import com.mockProject.group6.exception.ApiException;
+import com.mockProject.group6.security.AuthUser;
+import com.mockProject.group6.support.Db;
+import com.mockProject.group6.support.In;
+import com.mockProject.group6.support.Rows;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.sql.PreparedStatement;
-import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
+/** Admin console: users, categories, support inbox, logs, reviews and dashboard numbers. */
 @Service
 public class AdminService {
 
-    private static final Set<String> COURSE_STATUSES =
-            Set.of("DRAFT", "PENDING", "PUBLISHED", "REJECTED");
-    private static final Set<String> LOG_TYPES =
-            Set.of("ACCOUNT", "PAYMENT", "ENROLLMENT", "COMPLETION");
-
     private final JdbcTemplate jdbc;
-    private final UserRepository users;
-    private final RoleRepository roles;
+    private final ActivityService act;
 
-    public AdminService(JdbcTemplate jdbc, UserRepository users, RoleRepository roles) {
+    public AdminService(JdbcTemplate jdbc, ActivityService act) {
         this.jdbc = jdbc;
-        this.users = users;
-        this.roles = roles;
+        this.act = act;
     }
 
+    private static void need(boolean ok, String message) {
+        if (!ok) throw new ApiException(400, message);
+    }
+
+    /* ------------------------------------------------------------------ categories */
+
+    private static Map<String, Object> category(int id, String name) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("categoryId", id);
+        o.put("name", name);
+        return o;
+    }
+
+    /** GET /categories */
     public List<Map<String, Object>> categories() {
-        return jdbc.queryForList("""
-                SELECT CategoryId AS categoryId, Name AS name
-                FROM dbo.Categories
-                ORDER BY Name
-                """);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> k : jdbc.queryForList("SELECT CategoryId, Name FROM Categories ORDER BY CategoryId")) out.add(category(Rows.i(k, "CategoryId"), Rows.s(k, "Name")));
+        return out;
     }
 
-    public Map<String, Object> addCategory(Map<String, Object> body) {
-        String name = requiredText(body, "name", 50);
-        if (exists("SELECT COUNT(*) FROM dbo.Categories WHERE LOWER(Name) = LOWER(?)", name)) {
-            throw new AdminApiException(409, "Category already exists.");
+    public Map<String, Object> addCategory(Map<String, Object> b) {
+        String name = In.cut(In.trim(b, "name"), 50);
+        need(!name.isEmpty(), "Category name is required");
+        if (!jdbc.queryForList("SELECT 1 FROM Categories WHERE LOWER(Name) = LOWER(?)", name).isEmpty()) throw new ApiException(409, "Category already exists");
+        try {
+            return category(Db.insert(jdbc, "INSERT INTO Categories (Name) VALUES (?)", name), name);
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiException(409, "Category already exists");
         }
-
-        int id = insertId("INSERT INTO dbo.Categories (Name) VALUES (?)", name);
-        return category(id, name);
     }
 
-    public Map<String, Object> renameCategory(int id, Map<String, Object> body) {
-        requireExists("SELECT COUNT(*) FROM dbo.Categories WHERE CategoryId = ?", id, "Category not found.");
-        String name = requiredText(body, "name", 50);
-        if (exists("""
-                SELECT COUNT(*) FROM dbo.Categories
-                WHERE LOWER(Name) = LOWER(?) AND CategoryId <> ?
-                """, name, id)) {
-            throw new AdminApiException(409, "Category already exists.");
-        }
-        jdbc.update("UPDATE dbo.Categories SET Name = ? WHERE CategoryId = ?", name, id);
+    public Map<String, Object> renameCategory(int id, Map<String, Object> b) {
+        if (jdbc.queryForList("SELECT 1 FROM Categories WHERE CategoryId = ?", id).isEmpty()) throw new ApiException(404, "Category not found");
+        String name = In.cut(In.trim(b, "name"), 50);
+        need(!name.isEmpty(), "Category name is required");
+        if (!jdbc.queryForList("SELECT 1 FROM Categories WHERE LOWER(Name) = LOWER(?) AND CategoryId <> ?", name, id).isEmpty()) throw new ApiException(409, "Category already exists");
+        jdbc.update("UPDATE Categories SET Name = ? WHERE CategoryId = ?", name, id);
         return category(id, name);
     }
 
     public void deleteCategory(int id) {
-        requireExists("SELECT COUNT(*) FROM dbo.Categories WHERE CategoryId = ?", id, "Category not found.");
-        if (exists("SELECT COUNT(*) FROM dbo.Courses WHERE CategoryId = ?", id)) {
-            throw new AdminApiException(409, "Cannot delete a category that has courses.");
-        }
-        jdbc.update("DELETE FROM dbo.Categories WHERE CategoryId = ?", id);
+        if (jdbc.queryForList("SELECT 1 FROM Categories WHERE CategoryId = ?", id).isEmpty()) throw new ApiException(404, "Category not found");
+        if (!jdbc.queryForList("SELECT 1 FROM Courses WHERE CategoryId = ?", id).isEmpty()) throw new ApiException(409, "Cannot delete a category that has courses");
+        jdbc.update("DELETE FROM Categories WHERE CategoryId = ?", id);
     }
 
-    public List<Map<String, Object>> courses() {
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT c.CourseId AS courseId, c.Title AS title, c.Description AS description,
-                       c.CategoryId AS categoryId, cat.Name AS category,
-                       c.CourseLevel AS level, c.Price AS price, c.ImageUrl AS imageUrl,
-                       c.Status AS status, c.RejectReason AS rejectReason,
-                       c.InstructorId AS instructorId, u.fullname AS instructorName,
-                       COUNT(DISTINCT e.EnrollmentId) AS enrolledCount,
-                       COUNT(DISTINCT l.LessonId) AS lessonCount
-                FROM dbo.Courses c
-                JOIN dbo.Categories cat ON cat.CategoryId = c.CategoryId
-                JOIN dbo.users u ON u.id = c.InstructorId
-                LEFT JOIN dbo.Enrollments e ON e.CourseId = c.CourseId
-                LEFT JOIN dbo.Sections s ON s.CourseId = c.CourseId
-                LEFT JOIN dbo.Lessons l ON l.SectionId = s.SectionId
-                GROUP BY c.CourseId, c.Title, c.Description, c.CategoryId, cat.Name,
-                         c.CourseLevel, c.Price, c.ImageUrl, c.Status, c.RejectReason,
-                         c.InstructorId, u.fullname, c.CreatedAt
-                ORDER BY c.CreatedAt DESC, c.CourseId DESC
-                """);
+    /* ------------------------------------------------------------------ users */
 
-        for (Map<String, Object> row : rows) {
-            row.put("instructor", instructor(row));
-        }
-        return rows;
-    }
-
-    public Map<String, Object> createCourse(Map<String, Object> body, User admin) {
-        CourseInput input = courseInput(body, admin.getId(), false);
-        int id = insertId("""
-                INSERT INTO dbo.Courses
-                    (Title, Description, CategoryId, CourseLevel, Price, ImageUrl,
-                     Status, RejectReason, InstructorId)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, input.title, input.description, input.categoryId, input.level,
-                input.price, input.imageUrl, input.status, input.rejectReason, input.instructorId);
-        return course(id);
-    }
-
-    public Map<String, Object> updateCourse(int id, Map<String, Object> body, User admin) {
-        course(id);
-        CourseInput input = courseInput(body, admin.getId(), true);
-        jdbc.update("""
-                UPDATE dbo.Courses
-                SET Title = ?, Description = ?, CategoryId = ?, CourseLevel = ?,
-                    Price = ?, ImageUrl = ?, Status = ?, RejectReason = ?, InstructorId = ?
-                WHERE CourseId = ?
-                """, input.title, input.description, input.categoryId, input.level,
-                input.price, input.imageUrl, input.status, input.rejectReason, input.instructorId, id);
-        return course(id);
-    }
-
-    @Transactional
-    public void deleteCourse(int id) {
-        course(id);
-        jdbc.update("DELETE FROM dbo.Courses WHERE CourseId = ?", id);
-    }
-
-    public Map<String, Object> approveCourse(int id) {
-        Map<String, Object> course = course(id);
-        if (!"PENDING".equals(course.get("status"))) {
-            throw new AdminApiException(409, "Only pending courses can be approved.");
-        }
-        jdbc.update("UPDATE dbo.Courses SET Status = 'PUBLISHED', RejectReason = NULL WHERE CourseId = ?", id);
-        log("ACCOUNT", "COURSE_APPROVED", null, null, id, String.valueOf(course.get("title")), null, null, null, null);
-        return course(id);
-    }
-
-    public Map<String, Object> rejectCourse(int id, Map<String, Object> body) {
-        Map<String, Object> course = course(id);
-        String reason = optionalText(body, "rejectReason", 500);
-        jdbc.update("""
-                UPDATE dbo.Courses SET Status = 'REJECTED', RejectReason = ?
-                WHERE CourseId = ?
-                """, reason.isBlank() ? null : reason, id);
-        log("ACCOUNT", "COURSE_REJECTED", null, null, id, String.valueOf(course.get("title")), null, null, reason, null);
-        return course(id);
-    }
-
-    public Map<String, Object> course(int id) {
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT c.CourseId AS courseId, c.Title AS title, c.Description AS description,
-                       c.CategoryId AS categoryId, cat.Name AS category,
-                       c.CourseLevel AS level, c.Price AS price, c.ImageUrl AS imageUrl,
-                       c.Status AS status, c.RejectReason AS rejectReason,
-                       c.InstructorId AS instructorId, u.fullname AS instructorName,
-                       (SELECT COUNT(*) FROM dbo.Enrollments e WHERE e.CourseId = c.CourseId) AS enrolledCount,
-                       (SELECT COUNT(*) FROM dbo.Lessons l
-                          JOIN dbo.Sections s ON s.SectionId = l.SectionId
-                          WHERE s.CourseId = c.CourseId) AS lessonCount
-                FROM dbo.Courses c
-                JOIN dbo.Categories cat ON cat.CategoryId = c.CategoryId
-                JOIN dbo.users u ON u.id = c.InstructorId
-                WHERE c.CourseId = ?
-                """, id);
-        if (rows.isEmpty()) {
-            throw new AdminApiException(404, "Course not found.");
-        }
-        Map<String, Object> result = rows.get(0);
-        result.put("instructor", instructor(result));
-        result.put("sections", sections(id));
-        return result;
-    }
-
+    /** GET /admin/users */
     public List<Map<String, Object>> users() {
-        List<User> all = users.findAll();
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (User user : all) {
-            String role = user.getRole() == null ? "STUDENT" : user.getRole().getName();
-            int id = user.getId();
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("userId", id);
-            row.put("fullName", user.getFullName());
-            row.put("email", user.getEmail());
-            row.put("role", "ADMIN".equalsIgnoreCase(role) ? "ADMIN" : "STUDENT");
-            row.put("author", count("SELECT COUNT(*) FROM dbo.Courses WHERE InstructorId = ?", id) > 0);
-            row.put("locked", Boolean.TRUE.equals(user.getLocked()));
-            row.put("verified", Boolean.TRUE.equals(user.getEmailVerified()));
-            row.put("createdAt", user.getUpdatedAt());
-            row.put("enrollments", count("SELECT COUNT(*) FROM dbo.Enrollments WHERE UserId = ?", id));
-            row.put("courses", count("SELECT COUNT(*) FROM dbo.Courses WHERE InstructorId = ?", id));
-            result.add(row);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT u.UserId, u.FullName, u.Email, u.PasswordHash, u.Role, u.IsAuthor, u.Locked, u.Verified, u.GoogleLinked, u.CreatedAt, "
+                        + "(SELECT COUNT(*) FROM Enrollments e JOIN Courses ec ON ec.CourseId = e.CourseId WHERE e.UserId = u.UserId AND ec.IsPersonal = FALSE) AS Enr, "
+                        + "(SELECT COUNT(*) FROM Courses c WHERE c.InstructorId = u.UserId AND c.IsPersonal = FALSE) AS Crs FROM Users u ORDER BY u.UserId");
+        List<Map<String, Object>> out = new ArrayList<>();
+        int owner = ownerId();
+        for (Map<String, Object> u : rows) {
+            Map<String, Object> o = AccountService.pubUser(u);
+            o.put("owner", Rows.i(u, "UserId") == owner);
+            o.put("verified", Rows.b(u, "Verified"));
+            o.put("createdAt", Rows.ts(u, "CreatedAt"));
+            o.put("enrollments", Rows.i(u, "Enr"));
+            o.put("courses", Rows.i(u, "Crs"));
+            out.add(o);
         }
-        return result;
+        return out;
     }
 
-    @Transactional
-    public void changeRole(User admin, int id, Map<String, Object> body) {
-        User target = findUser(id);
-        if (id == admin.getId()) {
-            throw new AdminApiException(400, "You cannot change your own role.");
-        }
-
-        String requested = optionalText(body, "role", 30).toUpperCase(Locale.ROOT);
-        if (!Set.of("ADMIN", "STUDENT").contains(requested)) {
-            throw new AdminApiException(400, "Invalid role.");
-        }
-        String roleName = requested;
-        Role role = roles.findByName(roleName)
-                .or(() -> roles.findByName("STUDENT"))
-                .or(() -> roles.findByName("MEMBER"))
-                .or(() -> roles.findByName("USER"))
-                .orElseThrow(() -> new AdminApiException(400, "A student role is not configured."));
-        String previous = target.getRole() == null ? "" : target.getRole().getName();
-        target.setRole(role);
-        users.save(target);
-        log("ACCOUNT", "ROLE_CHANGED", id, target.getEmail(), null, null, null, null,
-                previous + " -> " + role.getName(), admin.getFullName());
+    private Map<String, Object> userRow(int id) {
+        List<Map<String, Object>> l = jdbc.queryForList("SELECT UserId, FullName, Email, Role, IsAuthor, Locked FROM Users WHERE UserId = ?", id);
+        if (l.isEmpty()) throw new ApiException(404, "User not found");
+        return l.get(0);
     }
 
-    @Transactional
-    public void lockUser(User admin, int id, Map<String, Object> body) {
-        User target = findUser(id);
-        if (id == admin.getId()) {
-            throw new AdminApiException(400, "You cannot lock your own account.");
-        }
-        Object value = body.get("locked");
-        if (!(value instanceof Boolean locked)) {
-            throw new AdminApiException(400, "A locked value is required.");
-        }
-        target.setLocked(locked);
-        users.save(target);
-        log("ACCOUNT", locked ? "LOCKED" : "UNLOCKED", id, target.getEmail(),
-                null, null, null, null, null, admin.getFullName());
+    /** The original admin is the oldest admin account (the one created with the database). It can never be demoted or banned. */
+    private int ownerId() {
+        Integer id = jdbc.queryForObject("SELECT MIN(UserId) FROM Users WHERE Role = 'ADMIN' AND IsAuthor = FALSE", Integer.class);
+        return id == null ? -1 : id;
     }
 
+    /**
+     * PUT /admin/users/{id}/role {role}. Any admin can make a student an admin.
+     * Only the original admin can take admin rights away from another admin, and nobody can demote the original admin.
+     */
+    public void changeRole(AuthUser admin, int id, Map<String, Object> b) {
+        Map<String, Object> u = userRow(id);
+        if (id == admin.userId()) throw new ApiException(400, "You cannot change your own role");
+        String role = In.str(b, "role");
+        need("STUDENT".equals(role) || "ADMIN".equals(role), "Invalid role");
+        String old = Rows.s(u, "Role");
+        if (role.equals(old)) return;
+        int owner = ownerId();
+        if (id == owner) throw new ApiException(403, "The original admin account cannot be demoted");
+        if (Rows.b(u, "IsAuthor")) throw new ApiException(400, "Course author profiles cannot be given a role");
+        if ("STUDENT".equals(role) && admin.userId() != owner) throw new ApiException(403, "Only the original admin can remove another admin's rights");
+        if ("ADMIN".equals(role) && Rows.b(u, "Locked")) throw new ApiException(400, "Unban this account before making it an admin");
+        act.account("ROLE_CHANGED", id, Rows.s(u, "Email"), old + " -> " + role, admin.fullName());
+        jdbc.update("UPDATE Users SET Role = ? WHERE UserId = ?", role, id);
+    }
+
+    /** PUT /admin/users/{id}/lock {locked}: ban (locked = true) or unban an account. A banned account cannot log in and its open sessions stop working at once. */
+    public void lock(AuthUser admin, int id, Map<String, Object> b) {
+        Map<String, Object> u = userRow(id);
+        if (id == admin.userId()) throw new ApiException(400, "You cannot ban your own account");
+        boolean banned = In.bool(b, "locked");
+        if (banned) {
+            int owner = ownerId();
+            if (id == owner) throw new ApiException(403, "The original admin account cannot be banned");
+            if ("ADMIN".equals(Rows.s(u, "Role")) && admin.userId() != owner) throw new ApiException(403, "Only the original admin can ban another admin");
+        }
+        jdbc.update("UPDATE Users SET Locked = ? WHERE UserId = ?", banned, id);
+        act.account(banned ? "LOCKED" : "UNLOCKED", id, Rows.s(u, "Email"), null, admin.fullName());
+    }
+
+    /* ------------------------------------------------------------------ support inbox */
+
+    /** GET /admin/tickets */
     public List<Map<String, Object>> tickets() {
-        return jdbc.queryForList("""
-                SELECT t.TicketId AS ticketId, t.UserId AS userId, t.Name AS name,
-                       t.Email AS email, t.Category AS category, t.CourseId AS courseId,
-                       c.Title AS courseTitle, t.Subject AS subject, t.Message AS message,
-                       t.Status AS status, t.Reply AS reply, t.RepliedAt AS repliedAt,
-                       t.CreatedAt AS createdAt
-                FROM dbo.SupportTickets t
-                LEFT JOIN dbo.Courses c ON c.CourseId = t.CourseId
-                ORDER BY t.CreatedAt DESC, t.TicketId DESC
-                """);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> t : jdbc.queryForList(LearnService.TICKET_SELECT + "ORDER BY t.CreatedAt DESC, t.TicketId DESC")) out.add(LearnService.ticketJson(t));
+        return out;
     }
 
-    public Map<String, Object> updateTicket(int id, Map<String, Object> body) {
-        Map<String, Object> ticket = one("""
-                SELECT TicketId AS ticketId, Status AS status
-                FROM dbo.SupportTickets WHERE TicketId = ?
-                """, id, "Ticket not found.");
-        String status = optionalText(body, "status", 10);
-        if (status.isBlank()) {
-            status = String.valueOf(ticket.get("status"));
+    /** PUT /admin/tickets/{id} {status?, reply?} */
+    public Map<String, Object> updateTicket(int id, Map<String, Object> b) {
+        List<Map<String, Object>> l = jdbc.queryForList("SELECT TicketId, UserId, Subject, Status FROM SupportTickets WHERE TicketId = ?", id);
+        if (l.isEmpty()) throw new ApiException(404, "Ticket not found");
+        Map<String, Object> t = l.get(0);
+        String status = In.trim(b, "status").isEmpty() ? Rows.s(t, "Status") : In.trim(b, "status");
+        need("OPEN".equals(status) || "RESOLVED".equals(status), "Invalid status");
+        String reply = In.trim(b, "reply");
+        if (!reply.isEmpty()) {
+            jdbc.update("UPDATE SupportTickets SET Reply = ?, RepliedAt = LOCALTIMESTAMP WHERE TicketId = ?", In.cut(reply, 1000), id);
+            Integer userId = Rows.in(t, "UserId");
+            if (userId != null) act.notify(userId, "Support replied to \"" + Rows.s(t, "Subject") + "\"", "support.html#support");
         }
-        status = status.toUpperCase(Locale.ROOT);
-        if (!Set.of("OPEN", "RESOLVED").contains(status)) {
-            throw new AdminApiException(400, "Invalid ticket status.");
-        }
-        String reply = optionalText(body, "reply", 1000);
-        if (reply.isBlank()) {
-            jdbc.update("UPDATE dbo.SupportTickets SET Status = ? WHERE TicketId = ?", status, id);
-        } else {
-            jdbc.update("""
-                    UPDATE dbo.SupportTickets
-                    SET Status = ?, Reply = ?, RepliedAt = SYSDATETIME()
-                    WHERE TicketId = ?
-                    """, status, reply, id);
-        }
-        return one("""
-                SELECT t.TicketId AS ticketId, t.UserId AS userId, t.Name AS name,
-                       t.Email AS email, t.Category AS category, t.CourseId AS courseId,
-                       c.Title AS courseTitle, t.Subject AS subject, t.Message AS message,
-                       t.Status AS status, t.Reply AS reply, t.RepliedAt AS repliedAt,
-                       t.CreatedAt AS createdAt
-                FROM dbo.SupportTickets t LEFT JOIN dbo.Courses c ON c.CourseId = t.CourseId
-                WHERE t.TicketId = ?
-                """, id, "Ticket not found.");
+        jdbc.update("UPDATE SupportTickets SET Status = ? WHERE TicketId = ?", status, id);
+        return LearnService.ticketJson(jdbc.queryForList(LearnService.TICKET_SELECT + "WHERE t.TicketId = ?", id).get(0));
     }
 
-    public List<Map<String, Object>> logs(String requestedType) {
-        String type = requestedType == null ? "" : requestedType.toUpperCase(Locale.ROOT);
-        if (!LOG_TYPES.contains(type)) {
-            throw new AdminApiException(404, "Log type not found.");
+    /* ------------------------------------------------------------------ logs, reviews, stats */
+
+    /** GET /admin/logs/{type}: latest 500 entries of ACCOUNT, PAYMENT, ENROLLMENT or COMPLETION. */
+    public List<Map<String, Object>> logs(String type) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT l.LogId, l.LogType, l.Action, l.UserId, u.FullName AS UserName, l.Email, l.CourseId, l.CourseTitle, l.Amount, l.PaymentMethod, l.Detail, l.ActorName, l.CreatedAt "
+                        + "FROM ActivityLogs l LEFT JOIN Users u ON u.UserId = l.UserId WHERE l.LogType = ? ORDER BY l.CreatedAt DESC, l.LogId DESC LIMIT 500", type.toUpperCase());
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> l : rows) {
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("logId", l.get("LogId") instanceof Number ? ((Number) l.get("LogId")).longValue() : 0L);
+            o.put("type", Rows.s(l, "LogType"));
+            o.put("action", Rows.s(l, "Action"));
+            o.put("userId", Rows.in(l, "UserId"));
+            o.put("userName", Rows.sn(l, "UserName"));
+            o.put("email", Rows.sn(l, "Email"));
+            o.put("courseId", Rows.in(l, "CourseId"));
+            o.put("courseTitle", Rows.sn(l, "CourseTitle"));
+            o.put("amount", l.get("Amount") == null ? null : Rows.d(l, "Amount"));
+            o.put("method", Rows.s(l, "PaymentMethod"));
+            o.put("detail", Rows.sn(l, "Detail"));
+            o.put("actor", Rows.sn(l, "ActorName"));
+            o.put("createdAt", Rows.ts(l, "CreatedAt"));
+            out.add(o);
         }
-        return jdbc.queryForList("""
-                SELECT TOP 500 l.LogId AS logId, l.LogType AS type, l.Action AS action,
-                       l.UserId AS userId, u.fullname AS userName, l.Email AS email,
-                       l.CourseId AS courseId, l.CourseTitle AS courseTitle, l.Amount AS amount,
-                       l.PaymentMethod AS method, l.Detail AS detail, l.ActorName AS actor,
-                       l.CreatedAt AS createdAt
-                FROM dbo.ActivityLogs l
-                LEFT JOIN dbo.users u ON u.id = l.UserId
-                WHERE l.LogType = ?
-                ORDER BY l.CreatedAt DESC, l.LogId DESC
-                """, type);
+        return out;
     }
 
+    /** GET /admin/reviews: latest 50 */
     public List<Map<String, Object>> reviews() {
-        return jdbc.queryForList("""
-                SELECT TOP 50 r.ReviewId AS reviewId, c.Title AS courseTitle,
-                       u.fullname AS userName, r.Rating AS rating,
-                       r.Comment AS comment, r.CreatedAt AS createdAt
-                FROM dbo.Reviews r
-                JOIN dbo.Courses c ON c.CourseId = r.CourseId
-                JOIN dbo.users u ON u.id = r.UserId
-                ORDER BY r.ReviewId DESC
-                """);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT r.ReviewId, c.Title AS CourseTitle, u.FullName AS UserName, r.Rating, r.Comment, r.CreatedAt FROM Reviews r "
+                        + "JOIN Courses c ON c.CourseId = r.CourseId JOIN Users u ON u.UserId = r.UserId ORDER BY r.ReviewId DESC LIMIT 50");
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("reviewId", Rows.i(r, "ReviewId"));
+            o.put("courseTitle", Rows.s(r, "CourseTitle"));
+            o.put("userName", Rows.s(r, "UserName"));
+            o.put("rating", Rows.d(r, "Rating"));
+            o.put("comment", Rows.sn(r, "Comment"));
+            o.put("createdAt", Rows.ts(r, "CreatedAt"));
+            out.add(o);
+        }
+        return out;
     }
 
+    /* ------------------------------------------------------------------ revenue */
+
+    /** Money that really came in: paid enrollments in public courses. Free courses and admin enrollments have PricePaid = 0, so they never count. */
+    private static final String PAID = "FROM Enrollments e JOIN Courses c ON c.CourseId = e.CourseId WHERE e.PricePaid > 0 AND c.IsPersonal = FALSE ";
+
+    private double sum(String sql, Object... args) {
+        Double d = jdbc.queryForObject(sql, Double.class, args);
+        return d == null ? 0d : d;
+    }
+
+    private static Timestamp at(LocalDate d) {
+        return Timestamp.valueOf(d.atStartOfDay());
+    }
+
+    /**
+     * GET /admin/revenue?range=7d|30d|12m. Revenue per day (7d, 30d) or per month (12m), with empty days/months filled in as 0
+     * so the chart has no gaps, plus totals, the change against the previous period of the same length and the best-selling courses.
+     */
+    public Map<String, Object> revenue(String range) {
+        boolean monthly = "12m".equals(range);
+        int n = monthly ? 12 : "7d".equals(range) ? 7 : 30;
+        LocalDate today = LocalDate.now();
+        LocalDate start = monthly ? today.withDayOfMonth(1).minusMonths(11) : today.minusDays(n - 1L);
+        LocalDate end = monthly ? today.withDayOfMonth(1).plusMonths(1) : today.plusDays(1); // exclusive
+        LocalDate prevStart = monthly ? start.minusMonths(12) : start.minusDays(n);
+
+        String bucket = monthly ? "to_char(e.EnrolledAt, 'YYYY-MM')" : "to_char(e.EnrolledAt, 'YYYY-MM-DD')"; // month or day key, same text as YearMonth/LocalDate.toString()
+        Map<String, double[]> byBucket = new LinkedHashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList("SELECT " + bucket + " AS Bucket, SUM(e.PricePaid) AS Rev, COUNT(*) AS Orders " + PAID
+                + "AND e.EnrolledAt >= ? AND e.EnrolledAt < ? GROUP BY " + bucket, at(start), at(end))) {
+            byBucket.put(Rows.s(r, "Bucket"), new double[]{Rows.d(r, "Rev"), Rows.d(r, "Orders")});
+        }
+
+        DateTimeFormatter dayLabel = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH), monthLabel = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+        List<Map<String, Object>> points = new ArrayList<>();
+        double total = 0, orders = 0;
+        for (int i = 0; i < n; i++) {
+            String key, label;
+            if (monthly) {
+                YearMonth ym = YearMonth.from(start).plusMonths(i);
+                key = ym.toString();
+                label = ym.atDay(1).format(monthLabel);
+            } else {
+                LocalDate d = start.plusDays(i);
+                key = d.toString();
+                label = d.format(dayLabel);
+            }
+            double[] v = byBucket.getOrDefault(key, new double[]{0, 0});
+            total += v[0];
+            orders += v[1];
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("key", key);
+            p.put("label", label);
+            p.put("revenue", v[0]);
+            p.put("orders", (int) v[1]);
+            points.add(p);
+        }
+
+        double previous = sum("SELECT COALESCE(SUM(e.PricePaid), 0) " + PAID + "AND e.EnrolledAt >= ? AND e.EnrolledAt < ?", at(prevStart), at(start));
+        List<Map<String, Object>> top = new ArrayList<>();
+        for (Map<String, Object> r : jdbc.queryForList("SELECT c.CourseId, c.Title, SUM(e.PricePaid) AS Rev, COUNT(*) AS Sales " + PAID
+                + "AND e.EnrolledAt >= ? AND e.EnrolledAt < ? GROUP BY c.CourseId, c.Title ORDER BY SUM(e.PricePaid) DESC, c.CourseId LIMIT 5", at(start), at(end))) {
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("courseId", Rows.i(r, "CourseId"));
+            t.put("title", Rows.s(r, "Title"));
+            t.put("revenue", Rows.d(r, "Rev"));
+            t.put("sales", Rows.i(r, "Sales"));
+            top.add(t);
+        }
+
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("range", monthly ? "12m" : n + "d");
+        o.put("granularity", monthly ? "month" : "day");
+        o.put("from", start.toString());
+        o.put("to", today.toString());
+        o.put("points", points);
+        o.put("total", total);
+        o.put("orders", (int) orders);
+        o.put("average", orders > 0 ? total / orders : 0d);
+        o.put("previous", previous);
+        o.put("changePercent", previous > 0 ? Math.round((total - previous) / previous * 1000d) / 10d : null); // null = nothing to compare with
+        o.put("allTime", sum("SELECT COALESCE(SUM(e.PricePaid), 0) " + PAID));
+        o.put("topCourses", top);
+        return o;
+    }
+
+    private int count(String sql) {
+        Integer n = jdbc.queryForObject(sql, Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    /** GET /admin/stats */
     public Map<String, Object> stats() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("users", count("SELECT COUNT(*) FROM dbo.users"));
-        result.put("courses", count("SELECT COUNT(*) FROM dbo.Courses"));
-        result.put("published", count("SELECT COUNT(*) FROM dbo.Courses WHERE Status = 'PUBLISHED'"));
-        result.put("pending", count("SELECT COUNT(*) FROM dbo.Courses WHERE Status = 'PENDING'"));
-        result.put("enrollments", count("SELECT COUNT(*) FROM dbo.Enrollments"));
-        result.put("reviews", count("SELECT COUNT(*) FROM dbo.Reviews"));
-        result.put("openTickets", count("SELECT COUNT(*) FROM dbo.SupportTickets WHERE Status = 'OPEN'"));
-        result.put("topCourses", jdbc.queryForList("""
-                SELECT TOP 5 c.CourseId AS courseId, c.Title AS title,
-                       COUNT(e.EnrollmentId) AS enrolled
-                FROM dbo.Courses c
-                LEFT JOIN dbo.Enrollments e ON e.CourseId = c.CourseId
-                WHERE c.Status = 'PUBLISHED'
-                GROUP BY c.CourseId, c.Title
-                ORDER BY COUNT(e.EnrollmentId) DESC, c.CourseId
-                """));
-        return result;
-    }
-
-    public Map<String, Object> addSupportTicket(Map<String, Object> body, User user) {
-        String name = requiredText(body, "name", 100);
-        String email = requiredText(body, "email", 150);
-        String category = optionalText(body, "category", 10).toUpperCase(Locale.ROOT);
-        if (category.isBlank()) {
-            category = "OTHER";
-        } else if (!Set.of("PAYMENT", "COURSE", "ACCOUNT", "OTHER").contains(category)) {
-            throw new AdminApiException(400, "Invalid support category.");
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("users", count("SELECT COUNT(*) FROM Users"));
+        o.put("courses", count("SELECT COUNT(*) FROM Courses WHERE IsPersonal = FALSE"));
+        o.put("published", count("SELECT COUNT(*) FROM Courses WHERE Status = 'PUBLISHED'"));
+        o.put("pending", count("SELECT COUNT(*) FROM Courses WHERE Status = 'PENDING'"));
+        o.put("enrollments", count("SELECT COUNT(*) FROM Enrollments e JOIN Courses c ON c.CourseId = e.CourseId WHERE c.IsPersonal = FALSE"));
+        o.put("reviews", count("SELECT COUNT(*) FROM Reviews"));
+        o.put("openTickets", count("SELECT COUNT(*) FROM SupportTickets WHERE Status = 'OPEN'"));
+        o.put("revenue", sum("SELECT COALESCE(SUM(e.PricePaid), 0) " + PAID));
+        List<Map<String, Object>> top = new ArrayList<>();
+        for (Map<String, Object> c : jdbc.queryForList(
+                "SELECT c.CourseId, c.Title, (SELECT COUNT(*) FROM Enrollments e WHERE e.CourseId = c.CourseId) AS Enrolled "
+                        + "FROM Courses c WHERE c.Status = 'PUBLISHED' ORDER BY Enrolled DESC, c.CourseId LIMIT 5")) {
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("courseId", Rows.i(c, "CourseId"));
+            t.put("title", Rows.s(c, "Title"));
+            t.put("enrolled", Rows.i(c, "Enrolled"));
+            top.add(t);
         }
-        String subject = requiredText(body, "subject", 100);
-        String message = requiredText(body, "message", 1000);
-        Integer courseId = nullableInt(body.get("courseId"));
-        return Map.of("ticketId", insertId("""
-                INSERT INTO dbo.SupportTickets
-                    (UserId, Name, Email, Category, CourseId, Subject, Message, Status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN')
-                """, user == null ? null : user.getId(), name, email, category, courseId, subject, message));
+        o.put("topCourses", top);
+        return o;
     }
-
-    public Map<String, Object> fullCourse(int id) {
-        return course(id);
-    }
-
-    public void addSection(int courseId, Map<String, Object> body) {
-        requireExists("SELECT COUNT(*) FROM dbo.Courses WHERE CourseId = ?", courseId, "Course not found.");
-        String title = requiredText(body, "title", 150);
-        Integer parentId = nullableInt(body.get("parentSectionId"));
-        if (parentId != null) {
-            requireExists("SELECT COUNT(*) FROM dbo.Sections WHERE SectionId = ? AND CourseId = ?",
-                    parentId, courseId, "Parent section not found.");
-        }
-        Integer position = jdbc.queryForObject("""
-                SELECT COALESCE(MAX(Position), 0) + 1 FROM dbo.Sections
-                WHERE CourseId = ? AND ((ParentSectionId IS NULL AND ? IS NULL) OR ParentSectionId = ?)
-                """, Integer.class, courseId, parentId, parentId);
-        jdbc.update("""
-                INSERT INTO dbo.Sections (CourseId, ParentSectionId, Title, Position)
-                VALUES (?, ?, ?, ?)
-                """, courseId, parentId, title, position == null ? 1 : position);
-    }
-
-    @Transactional
-    public void deleteSection(int sectionId) {
-        requireExists("SELECT COUNT(*) FROM dbo.Sections WHERE SectionId = ?", sectionId, "Section not found.");
-        List<Integer> ids = jdbc.queryForList("""
-                WITH descendants AS (
-                    SELECT SectionId, 0 AS Depth FROM dbo.Sections WHERE SectionId = ?
-                    UNION ALL
-                    SELECT s.SectionId, d.Depth + 1 FROM dbo.Sections s
-                    JOIN descendants d ON s.ParentSectionId = d.SectionId
-                )
-                SELECT SectionId FROM descendants ORDER BY Depth DESC
-                """, Integer.class, sectionId);
-        for (int id : ids) {
-            jdbc.update("DELETE FROM dbo.Sections WHERE SectionId = ?", id);
-        }
-    }
-
-    public void addLesson(int sectionId, Map<String, Object> body) {
-        requireExists("SELECT COUNT(*) FROM dbo.Sections WHERE SectionId = ?", sectionId, "Section not found.");
-        String title = requiredText(body, "title", 150);
-        String type = optionalText(body, "type", 10).toUpperCase(Locale.ROOT);
-        if (type.isBlank()) {
-            type = "TEXT";
-        } else if (!Set.of("VIDEO", "TEXT", "FILE").contains(type)) {
-            throw new AdminApiException(400, "Invalid lesson type.");
-        }
-        String contentUrl = optionalText(body, "contentUrl", 500);
-        String text = optionalText(body, "text", 4000);
-        int minutes = Math.max(0, number(body.get("minutes"), 0));
-        boolean preview = Boolean.parseBoolean(String.valueOf(body.get("preview")));
-        Integer position = jdbc.queryForObject("""
-                SELECT COALESCE(MAX(Position), 0) + 1 FROM dbo.Lessons WHERE SectionId = ?
-                """, Integer.class, sectionId);
-        jdbc.update("""
-                INSERT INTO dbo.Lessons
-                    (SectionId, Title, ContentType, ContentUrl, TextContent, Minutes, IsPreview, Position)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, sectionId, title, type, contentUrl.isBlank() ? null : contentUrl,
-                text.isBlank() ? null : text, minutes, preview, position == null ? 1 : position);
-    }
-
-    public void deleteLesson(int lessonId) {
-        requireExists("SELECT COUNT(*) FROM dbo.Lessons WHERE LessonId = ?", lessonId, "Lesson not found.");
-        jdbc.update("DELETE FROM dbo.Lessons WHERE LessonId = ?", lessonId);
-    }
-
-    @Transactional
-    public Map<String, Object> saveQuiz(int sectionId, Map<String, Object> body) {
-        requireExists("SELECT COUNT(*) FROM dbo.Sections WHERE SectionId = ?", sectionId, "Section not found.");
-        String title = requiredText(body, "title", 150);
-        int passScore = number(body.get("passScore"), 70);
-        int maxAttempts = Math.max(0, number(body.get("maxAttempts"), 0));
-        if (passScore < 1 || passScore > 100) {
-            throw new AdminApiException(400, "Pass score must be between 1 and 100.");
-        }
-
-        List<?> questions = body.get("questions") instanceof List<?> list ? list : List.of();
-        if (questions.isEmpty()) {
-            throw new AdminApiException(400, "Add at least one quiz question.");
-        }
-
-        Integer quizId = jdbc.query("""
-                SELECT QuizId FROM dbo.Quizzes WHERE SectionId = ?
-                """, rs -> rs.next() ? rs.getInt(1) : null, sectionId);
-        if (quizId == null) {
-            quizId = insertId("""
-                    INSERT INTO dbo.Quizzes (SectionId, Title, PassScore, MaxAttempts)
-                    VALUES (?, ?, ?, ?)
-                    """, sectionId, title, passScore, maxAttempts);
-        } else {
-            jdbc.update("""
-                    UPDATE dbo.Quizzes SET Title = ?, PassScore = ?, MaxAttempts = ?
-                    WHERE QuizId = ?
-                    """, title, passScore, maxAttempts, quizId);
-            jdbc.update("DELETE FROM dbo.Questions WHERE QuizId = ?", quizId);
-        }
-
-        int questionPosition = 1;
-        for (Object value : questions) {
-            if (!(value instanceof Map<?, ?> question)) {
-                throw new AdminApiException(400, "Invalid quiz question.");
-            }
-            String text = requiredText(question, "text", 500);
-            int questionId = insertId("""
-                    INSERT INTO dbo.Questions (QuizId, QuestionText, Position)
-                    VALUES (?, ?, ?)
-                    """, quizId, text, questionPosition++);
-
-            Object optionValue = question.get("options");
-            List<?> options = optionValue instanceof List<?> list ? list : List.of();
-            if (options.size() < 2 || options.size() > 4) {
-                throw new AdminApiException(400, "Each question must have 2 to 4 options.");
-            }
-            int correctCount = 0;
-            for (Object optionValueItem : options) {
-                if (!(optionValueItem instanceof Map<?, ?> option)) {
-                    throw new AdminApiException(400, "Invalid quiz option.");
-                }
-                String optionText = requiredText(option, "text", 300);
-                boolean correct = Boolean.parseBoolean(String.valueOf(option.get("correct")));
-                if (correct) correctCount++;
-                jdbc.update("""
-                        INSERT INTO dbo.Options (QuestionId, OptionText, IsCorrect)
-                        VALUES (?, ?, ?)
-                        """, questionId, optionText, correct);
-            }
-            if (correctCount != 1) {
-                throw new AdminApiException(400, "Each question must have exactly one correct option.");
-            }
-        }
-        return quiz(sectionId);
-    }
-
-    public void deleteQuiz(int sectionId) {
-        jdbc.update("DELETE FROM dbo.Quizzes WHERE SectionId = ?", sectionId);
-    }
-
-    private List<Map<String, Object>> sections(int courseId) {
-        List<Map<String, Object>> result = jdbc.queryForList("""
-                SELECT SectionId AS sectionId, Title AS title, Position AS position
-                FROM dbo.Sections WHERE CourseId = ?
-                ORDER BY Position, SectionId
-                """, courseId);
-        for (Map<String, Object> section : result) {
-            int sectionId = ((Number) section.get("sectionId")).intValue();
-            section.put("lessons", jdbc.queryForList("""
-                    SELECT LessonId AS lessonId, Title AS title, ContentType AS type,
-                           ContentUrl AS contentUrl, TextContent AS text, Minutes AS minutes,
-                           IsPreview AS preview, Position AS position
-                    FROM dbo.Lessons WHERE SectionId = ?
-                    ORDER BY Position, LessonId
-                    """, sectionId));
-            section.put("quiz", quizOrNull(sectionId));
-        }
-        return result;
-    }
-
-    private Map<String, Object> quizOrNull(int sectionId) {
-        Integer quizId = jdbc.query("""
-                SELECT QuizId FROM dbo.Quizzes WHERE SectionId = ?
-                """, rs -> rs.next() ? rs.getInt(1) : null, sectionId);
-        return quizId == null ? null : quiz(sectionId);
-    }
-
-    private Map<String, Object> quiz(int sectionId) {
-        List<Map<String, Object>> quizzes = jdbc.queryForList("""
-                SELECT QuizId AS quizId, Title AS title, PassScore AS passScore,
-                       MaxAttempts AS maxAttempts
-                FROM dbo.Quizzes WHERE SectionId = ?
-                """, sectionId);
-        if (quizzes.isEmpty()) {
-            throw new AdminApiException(404, "Quiz not found.");
-        }
-        Map<String, Object> quiz = quizzes.get(0);
-        int quizId = ((Number) quiz.get("quizId")).intValue();
-        List<Map<String, Object>> questions = jdbc.queryForList("""
-                SELECT QuestionId AS questionId, QuestionText AS text, Position AS position
-                FROM dbo.Questions WHERE QuizId = ?
-                ORDER BY Position, QuestionId
-                """, quizId);
-        for (Map<String, Object> question : questions) {
-            int questionId = ((Number) question.get("questionId")).intValue();
-            question.put("options", jdbc.queryForList("""
-                    SELECT OptionText AS text, IsCorrect AS correct
-                    FROM dbo.Options WHERE QuestionId = ? ORDER BY OptionId
-                    """, questionId));
-        }
-        quiz.put("questions", questions);
-        return quiz;
-    }
-
-    private CourseInput courseInput(Map<String, Object> body, int fallbackInstructorId, boolean update) {
-        String title = requiredText(body, "title", 150);
-        String description = optionalText(body, "description", 4000);
-        int categoryId = number(body.get("categoryId"), 0);
-        requireExists("SELECT COUNT(*) FROM dbo.Categories WHERE CategoryId = ?", categoryId, "Category not found.");
-        String level = optionalText(body, "level", 15);
-        if (level.isBlank()) {
-            level = "Beginner";
-        } else if (!Set.of("Beginner", "Intermediate", "Advanced").contains(level)) {
-            throw new AdminApiException(400, "Invalid course level.");
-        }
-        BigDecimal price;
-        try {
-            price = new BigDecimal(String.valueOf(body.getOrDefault("price", "0")));
-        } catch (NumberFormatException exception) {
-            throw new AdminApiException(400, "Invalid course price.");
-        }
-        if (price.signum() < 0) {
-            throw new AdminApiException(400, "Course price cannot be negative.");
-        }
-        String imageUrl = optionalText(body, "imageUrl", 500);
-        String status = optionalText(body, "status", 15).toUpperCase(Locale.ROOT);
-        if (status.isBlank()) status = update ? "DRAFT" : "PUBLISHED";
-        if (!COURSE_STATUSES.contains(status)) {
-            throw new AdminApiException(400, "Invalid course status.");
-        }
-        String rejectReason = optionalText(body, "rejectReason", 500);
-        int instructorId = number(body.get("instructorId"), fallbackInstructorId);
-        requireExists("SELECT COUNT(*) FROM dbo.users WHERE id = ?", instructorId, "Instructor not found.");
-        User instructor = findUser(instructorId);
-        String instructorRole = instructor.getRole() == null ? "" : instructor.getRole().getName();
-        if (!"ADMIN".equalsIgnoreCase(instructorRole)
-                && count("SELECT COUNT(*) FROM dbo.Courses WHERE InstructorId = ?", instructorId) == 0) {
-            throw new AdminApiException(400, "Choose an admin or an existing course instructor.");
-        }
-        return new CourseInput(title, description.isBlank() ? null : description,
-                categoryId, level, price, imageUrl.isBlank() ? null : imageUrl,
-                status, rejectReason.isBlank() ? null : rejectReason, instructorId);
-    }
-
-    private Map<String, Object> instructor(Map<String, Object> course) {
-        Map<String, Object> instructor = new LinkedHashMap<>();
-        instructor.put("userId", course.get("instructorId"));
-        instructor.put("fullName", course.get("instructorName"));
-        return instructor;
-    }
-
-    private Map<String, Object> category(int id, String name) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("categoryId", id);
-        result.put("name", name);
-        return result;
-    }
-
-    private User findUser(int id) {
-        return users.findById(id).orElseThrow(() -> new AdminApiException(404, "User not found."));
-    }
-
-    private void log(String type, String action, Integer userId, String email,
-                     Integer courseId, String courseTitle, BigDecimal amount,
-                     String method, String detail, String actor) {
-        jdbc.update("""
-                INSERT INTO dbo.ActivityLogs
-                    (LogType, Action, UserId, Email, CourseId, CourseTitle,
-                     Amount, PaymentMethod, Detail, ActorName)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, type, action, userId, email, courseId, courseTitle, amount, method, detail, actor);
-    }
-
-    private Map<String, Object> one(String sql, Object arg, String missingMessage) {
-        List<Map<String, Object>> rows = jdbc.queryForList(sql, arg);
-        if (rows.isEmpty()) {
-            throw new AdminApiException(404, missingMessage);
-        }
-        return rows.get(0);
-    }
-
-    private boolean exists(String sql, Object... args) {
-        Integer result = jdbc.queryForObject(sql, Integer.class, args);
-        return result != null && result > 0;
-    }
-
-    private void requireExists(String sql, Object... argsAndMessage) {
-        int messageIndex = argsAndMessage.length - 1;
-        String message = String.valueOf(argsAndMessage[messageIndex]);
-        Object[] args = new Object[messageIndex];
-        System.arraycopy(argsAndMessage, 0, args, 0, messageIndex);
-        if (!exists(sql, args)) {
-            throw new AdminApiException(404, message);
-        }
-    }
-
-    private int count(String sql, Object... args) {
-        Integer result = jdbc.queryForObject(sql, Integer.class, args);
-        return result == null ? 0 : result;
-    }
-
-    private int insertId(String sql, Object... args) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-            for (int i = 0; i < args.length; i++) {
-                statement.setObject(i + 1, args[i]);
-            }
-            return statement;
-        }, keyHolder);
-        Number key = keyHolder.getKey();
-        if (key == null) {
-            throw new IllegalStateException("The database did not return the generated identifier.");
-        }
-        return key.intValue();
-    }
-
-    private String requiredText(Map<?, ?> body, String key, int maxLength) {
-        String value = optionalText(body, key, maxLength);
-        if (value.isBlank()) {
-            throw new AdminApiException(400, key + " is required.");
-        }
-        return value;
-    }
-
-    private String optionalText(Map<?, ?> body, String key, int maxLength) {
-        Object value = body.get(key);
-        String text = value == null ? "" : String.valueOf(value).trim();
-        if (text.length() > maxLength) {
-            throw new AdminApiException(400, key + " is too long.");
-        }
-        return text;
-    }
-
-    private int number(Object value, int fallback) {
-        if (value == null || String.valueOf(value).isBlank()) return fallback;
-        try {
-            return new BigDecimal(String.valueOf(value)).intValueExact();
-        } catch (ArithmeticException | NumberFormatException exception) {
-            throw new AdminApiException(400, "Expected a whole number.");
-        }
-    }
-
-    private Integer nullableInt(Object value) {
-        if (value == null || String.valueOf(value).isBlank()) return null;
-        return number(value, 0);
-    }
-
-    private record CourseInput(String title, String description, int categoryId, String level,
-                               BigDecimal price, String imageUrl, String status, String rejectReason,
-                               int instructorId) {}
 }

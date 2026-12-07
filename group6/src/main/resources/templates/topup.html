@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+    <title>SkillTrail - Top up</title>
+    <style>
+        .pay-opt {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            padding: 0.9rem 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .pay-opt i {
+            font-size: 1.4rem;
+            color: var(--brand2);
+        }
+
+        .pay-opt.active {
+            border-color: var(--brand1);
+            background: rgba(109, 93, 252, 0.15);
+        }
+
+        .qr {
+            width: 150px;
+            height: 150px;
+            margin: 0 auto;
+            border: 8px solid #fff;
+            border-radius: 8px;
+            background: repeating-conic-gradient(#111 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+        }
+
+        .ok {
+            width: 84px;
+            height: 84px;
+            margin: 0 auto 1rem;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #22c55e;
+            font-size: 2.8rem;
+            box-shadow: 0 10px 30px rgba(34, 197, 94, 0.45);
+        }
+
+        .amt-chip {
+            padding: 0.55rem 0.4rem;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            text-align: center;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            user-select: none;
+        }
+
+        .amt-chip:hover { border-color: var(--brand1); }
+        .amt-chip.active { border-color: var(--brand1); background: rgba(109, 93, 252, 0.15); }
+        .tx-row { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.5rem 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.9rem; }
+        .tx-row:first-child { border-top: 0; }
+
+        .receipt td {
+            padding: 0.45rem 0;
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+
+<body>
+    <main class="flex-grow-1" id="page">
+        <div class="text-center p-5">
+            <div class="spinner-border"></div>
+        </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/common.js"></script>
+    <script>
+        /* topup.html[?need=<vnd>&back=<page.html>]: add vnd to the balance with the (demo) payment form, then pay for courses with it. */
+        const Q = new URLSearchParams(location.search);
+        const back = /^[\w.\-]+\.html(\?[\w=&%.\-]*)?$/.test(Q.get('back') || '') ? Q.get('back') : '';
+        const LABEL = { CARD: 'Credit / debit card', EWALLET: 'E-wallet', BANK: 'Bank transfer' };
+        const PRESETS = [50000, 100000, 200000, 500000, 1000000, 2000000];
+        const vnd = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n || 0);
+        let w = { balance: 0, minTopUp: 10000, maxTopUp: 20000000, transactions: [] }, amount = 0, method = 'CARD', busy = false;
+
+        const amountError = () => !amount ? 'Choose or enter an amount' : amount < w.minTopUp ? 'The minimum top-up is ' + vnd(w.minTopUp) : amount > w.maxTopUp ? 'The maximum top-up is ' + vnd(w.maxTopUp) + ' at a time' : '';
+        const txRow = t => `<div class="tx-row"><div><div class="fw-semibold">${t.type === 'TOPUP' ? 'Top-up' : esc(t.note || 'Purchase')}</div><small class="text-secondary">${new Date(t.createdAt).toLocaleString()}${t.reference ? ' · ' + esc(t.reference) : ''}</small></div><div class="text-end text-nowrap"><div class="fw-bold ${t.type === 'TOPUP' ? 'text-success' : ''}">${t.type === 'TOPUP' ? '+' : '−'}${vnd(t.amount)}</div><small class="text-secondary">${vnd(t.balanceAfter)}</small></div></div>`;
+
+        function summary() {
+            const after = w.balance + (amountError() ? 0 : amount);
+            $('#sumAmount').textContent = amount ? vnd(amount) : '–';
+            $('#sumAfter').textContent = vnd(after);
+            $('#payBtn').innerHTML = amount && !amountError() ? 'Top up ' + vnd(amount) : 'Top up';
+            const e = amountError(); $('#amtErr').textContent = amount ? e : ''; $('#amt').classList.toggle('is-invalid', !!(amount && e));
+        }
+
+        function setAmount(v, fromInput) {
+            amount = Math.max(0, Math.round(+v || 0));
+            $$('.amt-chip').forEach(x => x.classList.toggle('active', +x.dataset.a === amount));
+            if (!fromInput) $('#amt').value = amount ? new Intl.NumberFormat('vi-VN').format(amount) : '';
+            summary();
+        }
+
+        function draw() {
+            $('#page').innerHTML = `<div class="container py-5"><a href="${esc(back || 'courses.html')}" class="text-secondary small"><i class="bi bi-arrow-left"></i> ${back ? 'Back' : 'Back to courses'}</a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 mb-1"><h2 class="mb-0">Top up your balance</h2><a href="transactions.html" class="btn btn-outline-light btn-sm"><i class="bi bi-clock-history"></i> Transaction history</a></div><p class="text-secondary mb-4">Add vnd once, then pay for any course with one click. Your balance never expires.</p><div class="row g-4">
+     <div class="col-lg-7">
+      <div class="glass p-4 mb-4"><h5 class="mb-3">Amount</h5>
+       <div class="row g-2 mb-3">${PRESETS.map(a => `<div class="col-4"><div class="amt-chip" data-a="${a}" role="button" tabindex="0">${vnd(a)}</div></div>`).join('')}</div>
+       <label class="form-label small text-secondary" for="amt">Or enter another amount (VND)</label>
+       <div class="input-group"><input id="amt" class="form-control" inputmode="numeric" placeholder="e.g. 300.000" autocomplete="off" aria-describedby="amtErr"><span class="input-group-text">₫</span><div id="amtErr" class="invalid-feedback"></div></div>
+       <div class="form-text">From ${vnd(w.minTopUp)} to ${vnd(w.maxTopUp)} per top-up.</div>
+      </div>
+      <div class="glass p-4 mb-4"><h5 class="mb-3">Payment method</h5>
+       <div class="row g-2 mb-4">
+        <div class="col-sm-4"><div class="pay-opt active" data-m="CARD"><i class="bi bi-credit-card"></i> Card</div></div>
+        <div class="col-sm-4"><div class="pay-opt" data-m="EWALLET"><i class="bi bi-phone"></i> E-wallet</div></div>
+        <div class="col-sm-4"><div class="pay-opt" data-m="BANK"><i class="bi bi-bank"></i> Bank transfer</div></div>
+       </div>
+       <div id="p-CARD">
+        <div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i> Demo only. Never enter real card details. Nothing here is stored or sent.</div>
+        <input id="cname" class="form-control mb-2" placeholder="Name on card" autocomplete="off">
+        <input id="cn" class="form-control mb-2" placeholder="Card number (16 digits)" inputmode="numeric" maxlength="19" autocomplete="off">
+        <div class="row g-2"><div class="col-6"><input id="ce" class="form-control" placeholder="MM/YY" maxlength="5" autocomplete="off"><div id="ceErr" class="invalid-feedback">Enter an expiry date that has not passed</div></div><div class="col-6"><input id="cv" class="form-control" placeholder="CVC" inputmode="numeric" maxlength="4" autocomplete="off"></div></div>
+       </div>
+       <div id="p-EWALLET" class="d-none text-center">
+        <div class="d-flex justify-content-center gap-2 mb-3"><span class="tagchip">MoMo</span><span class="tagchip">ZaloPay</span><span class="tagchip">ShopeePay</span></div>
+        <div class="qr mb-2"></div><p class="small text-secondary mb-0">Scan with your e-wallet app (demo QR), then press Top up.</p>
+       </div>
+       <div id="p-BANK" class="d-none">
+        <p class="small text-secondary">Transfer the exact amount, then press Top up. Demo details:</p>
+        <table class="table table-sm mb-0"><tr><td class="text-secondary">Bank</td><td>Demo Bank</td></tr><tr><td class="text-secondary">Account</td><td>0123 456 789</td></tr><tr><td class="text-secondary">Name</td><td>SKILLTRAIL CO., LTD</td></tr><tr><td class="text-secondary">Reference</td><td>TU-${esc(state.user.userId)}</td></tr></table>
+       </div>
+      </div>
+      <button id="payBtn" class="btn btn-primary btn-lg w-100">Top up</button>
+      <p class="small text-secondary text-center mt-2 mb-0"><i class="bi bi-envelope"></i> We email you a confirmation at <b class="text-reset">${esc(state.user.email)}</b>.</p>
+     </div>
+     <div class="col-lg-5"><div class="glass p-4 sticky-panel">
+      <h5 class="mb-3">Summary</h5>
+      <div class="d-flex justify-content-between"><span class="text-secondary">Current balance</span><span>${vnd(w.balance)}</span></div>
+      <div class="d-flex justify-content-between"><span class="text-secondary">Top-up amount</span><span id="sumAmount">–</span></div><hr>
+      <div class="d-flex justify-content-between fs-5 fw-bold"><span>New balance</span><span id="sumAfter">${vnd(w.balance)}</span></div>
+      <ul class="checks small mt-3 mb-0"><li><i class="bi bi-wallet2"></i> Pay for courses in one click</li><li><i class="bi bi-infinity"></i> Balance does not expire</li><li><i class="bi bi-lock-fill"></i> Secure checkout (demo)</li></ul>
+      ${w.transactions.length ? '<hr><h6 class="mb-2">Recent activity</h6><div>' + w.transactions.slice(0, 5).map(txRow).join('') + '</div>' : ''}
+     </div></div>
+    </div></div>`;
+            const need = +Q.get('need') || 0;
+            setAmount(need ? Math.min(w.maxTopUp, Math.max(w.minTopUp, Math.ceil(need / 10000) * 10000)) : 100000);
+        }
+
+        function cardError() {
+            const n = $('#cn').value.replace(/\s/g, '');
+            if (!$('#cname').value.trim()) return 'Enter the name on the card';
+            if (!/^\d{16}$/.test(n)) return 'Card number must have 16 digits';
+            const ex = cardExpiryError($('#ce').value); if (ex) { markExpiry(ex); return ex; }
+            if (!/^\d{3,4}$/.test($('#cv').value)) return 'Enter a valid CVC';
+            return '';
+        }
+        function markExpiry(msg) { const i = $('#ce'); if (!i) return; i.classList.toggle('is-invalid', !!msg); const f = $('#ceErr'); if (f && msg) f.textContent = msg; }
+
+        async function topUp() {
+            const e = amountError() || (method === 'CARD' ? cardError() : ''); if (e) return toast(e, 'warning');
+            if (busy) return; busy = true;
+            const b = $('#payBtn'), label = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing...';
+            try {
+                await new Promise(r => setTimeout(r, 1200));
+                const r = await api('/wallet/topup', 'POST', { amount, paymentMethod: method });
+                document.dispatchEvent(new Event('walletchange')); success(r);
+            } catch (x) { toast(x.message || 'Top-up failed', 'danger'); b.innerHTML = label; b.disabled = false; }
+            finally { busy = false; }
+        }
+
+        function success(r) {
+            $('#page').innerHTML = `<div class="container py-5" style="max-width:620px"><div class="glass p-4 p-md-5 text-center">
+      <div class="ok"><i class="bi bi-check-lg"></i></div><h2>Top-up successful</h2>
+      <p class="text-secondary">Thank you! ${vnd(r.amount)} was added to your balance. A confirmation email is on its way to <b class="text-reset">${esc(state.user.email)}</b>.</p>
+      <table class="table receipt text-start my-4"><tr><td class="text-secondary">Reference</td><td class="text-end">${esc(r.reference)}</td></tr>
+       <tr><td class="text-secondary">Method</td><td class="text-end">${LABEL[r.paymentMethod] || ''}</td></tr><tr><td class="text-secondary">Amount added</td><td class="text-end">${vnd(r.amount)}</td></tr>
+       <tr><td class="text-secondary">New balance</td><td class="text-end fw-bold">${vnd(r.balance)}</td></tr><tr><td class="text-secondary">Date</td><td class="text-end">${new Date().toLocaleString()}</td></tr></table>
+      ${back ? `<a href="${esc(back)}" class="btn btn-primary btn-lg w-100">Continue to checkout</a>` : '<a href="courses.html" class="btn btn-primary btn-lg w-100">Browse courses</a>'}<a href="topup.html" class="btn btn-outline-light w-100 mt-2">Top up again</a><a href="transactions.html" class="btn btn-link text-secondary w-100 mt-1">View transaction history</a></div></div>`;
+            window.scrollTo(0, 0);
+        }
+
+        $('#page').onclick = e => {
+            const o = e.target.closest('.pay-opt');
+            if (o) { method = o.dataset.m; $$('.pay-opt').forEach(x => x.classList.toggle('active', x === o)); ['CARD', 'EWALLET', 'BANK'].forEach(k => $('#p-' + k).classList.toggle('d-none', k !== method)); return; }
+            const a = e.target.closest('.amt-chip'); if (a) return setAmount(+a.dataset.a);
+            if (e.target.closest('#payBtn')) topUp();
+        };
+        $('#page').onkeydown = e => { const a = e.target.closest && e.target.closest('.amt-chip'); if (a && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setAmount(+a.dataset.a); } };
+        $('#page').oninput = e => {
+            if (e.target.id === 'amt') { const d = e.target.value.replace(/\D/g, '').slice(0, 9); e.target.value = d ? new Intl.NumberFormat('vi-VN').format(+d) : ''; setAmount(+d, true); }
+            if (e.target.id === 'cn') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+            if (e.target.id === 'ce') { let v = e.target.value.replace(/\D/g, '').slice(0, 4); e.target.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v; markExpiry(e.target.value.length === 5 ? cardExpiryError(e.target.value) : ''); }
+        };
+
+        if (guard()) (async () => {
+            try {
+                if (state.user.role === 'ADMIN') { flash('Admins do not have a balance.', 'info'); return location.href = 'index.html'; }
+                w = await api('/wallet');
+                draw();
+            } catch (x) { $('#page').innerHTML = '<p class="text-center p-5 mb-0">' + esc(x.message || 'Could not load your balance') + '</p>'; }
+        })();
+    </script>
+</body>
+
+</html>

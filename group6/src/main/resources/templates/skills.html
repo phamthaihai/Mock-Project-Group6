@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/learn.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <link href="css/skills.css" rel="stylesheet">
+  <title>SkillTrail - Skills &amp; Roadmap</title>
+</head>
+
+<body>
+  <main class="flex-grow-1 container py-4" id="page">
+    <div class="text-center p-5">
+      <div class="spinner-border"></div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    /* skills.html?skill=<skillId>: skill checks, badges and one roadmap per skill (data: GET /api/skills/roadmap) */
+    if (guard()) (async () => {
+      const TIER = { BRONZE: 'Bronze', SILVER: 'Silver', GOLD: 'Gold' }, RANK = { BRONZE: 1, SILVER: 2, GOLD: 3 };
+      let data, sel = null;
+
+      const medal = (tier, size = 52) => `<span class="sk-medal ${tier || 'locked'}" style="--s:${size}px"><i class="bi ${tier ? 'bi-award-fill' : 'bi-lock-fill'}"></i></span>`;
+      const quizHref = s => 'skill-quiz.html?skill=' + s.skillId;
+      const courseHref = c => (c.enrolled ? 'learn.html?id=' : 'course.html?id=') + c.courseId;
+      const find = id => data.skills.find(s => s.skillId === +id);
+
+      /* ---------- header: numbers, next step, badge shelf ---------- */
+      function hero() {
+        const m = data.summary, r = m.recommended;
+        const tile = (v, label, icon) => `<div class="col-4"><div class="glass sk-tile"><i class="bi ${icon} text-info"></i><b>${v}</b><small>${label}</small></div></div>`;
+        let next = '';
+        if (r) {
+          const href = r.type === 'continue' ? 'learn.html?id=' + r.courseId : r.type === 'start' ? 'course.html?id=' + r.courseId : 'skill-quiz.html?skill=' + r.skillId;
+          const icon = r.type === 'continue' ? 'bi-play-fill' : r.type === 'start' ? 'bi-rocket-takeoff' : 'bi-patch-question-fill';
+          const label = r.type === 'continue' ? 'Continue' : r.type === 'start' ? 'Start' : 'Take the check';
+          next = `<div class="sk-next mb-4"><span class="ico"><i class="bi ${icon}"></i></span>
+            <div class="flex-grow-1"><div class="small text-secondary">Next up · ${esc(r.skillName)}</div><b>${esc(r.type === 'assessment' ? 'Take the ' + r.skillName + ' skill check' : r.title)}</b><div class="small text-secondary">${esc(r.reason)}</div></div>
+            <a class="btn btn-primary" href="${href}">${label} <i class="bi bi-arrow-right"></i></a></div>`;
+        }
+        const shelf = data.skills.map(s => {
+          const t = s.badge && s.badge.tier;
+          return `<button data-pick="${s.skillId}" title="${esc(s.name)}">${medal(t, 56)}<span><b class="d-block">${esc(s.name)}</b>${t ? '<span class="sk-tier-name ' + t + '">' + TIER[t] + ' · ' + s.badge.score + '%</span>' : '<span class="text-secondary">Not earned</span>'}</span></button>`;
+        }).join('');
+        $('#top').innerHTML = `
+          <div class="glass p-4 mb-4"><div class="row g-4 align-items-center">
+            <div class="col-lg-7">
+              <h1 class="h2 mb-2"><i class="bi bi-signpost-split text-info"></i> Skills &amp; roadmap</h1>
+              <p class="text-secondary mb-2">Take a 10-question skill check, earn a <span class="sk-tier-name BRONZE">Bronze</span> (${data.tiers[0].min}%), <span class="sk-tier-name SILVER">Silver</span> (${data.tiers[1].min}%) or <span class="sk-tier-name GOLD">Gold</span> (${data.tiers[2].min}%) badge, and follow a roadmap of courses that tracks your progress in every skill.</p>
+            </div>
+            <div class="col-lg-5"><div class="row g-2">${tile(m.badges + '/' + m.totalSkills, 'Badges earned', 'bi-award')}${tile(m.assessed + '/' + m.totalSkills, 'Skills checked', 'bi-clipboard-check')}${tile(m.overallPercent + '%', 'Overall progress', 'bi-graph-up-arrow')}</div></div>
+          </div></div>
+          ${next}
+          <div class="glass p-3 mb-4"><div class="small text-secondary mb-2">My badges</div><div class="sk-shelf">${shelf}</div></div>`;
+      }
+
+      /* ---------- skill picker ---------- */
+      function picker() {
+        $('#pick').innerHTML = data.skills.map(s => {
+          const t = s.badge && s.badge.tier, lvl = s.assessment.level, p = s.progress.percent;
+          return `<div class="col-sm-6 col-xl-4"><button class="sk-card${s.skillId === sel ? ' on' : ''}" style="--c:${esc(s.color)}" data-pick="${s.skillId}" aria-pressed="${s.skillId === sel}">
+            <div class="d-flex align-items-center gap-3 mb-3"><span class="sk-ico"><i class="bi ${esc(s.icon)}"></i></span>
+              <div class="flex-grow-1" style="min-width:0"><b class="d-block text-truncate">${esc(s.name)}</b><span class="sk-chip">${lvl ? 'Level: ' + lvl : 'Not checked yet'}</span></div>${medal(t, 40)}</div>
+            <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">${s.progress.completedCourses}/${s.progress.courses} courses done</span><b>${p}%</b></div>
+            <div class="sk-bar${p >= 100 ? ' done' : ''}"><i style="width:${p}%"></i></div></button></div>`;
+        }).join('');
+      }
+
+      /* ---------- roadmap of the selected skill ---------- */
+      function courseRow(c) {
+        const done = c.percent >= 100;
+        const cta = c.enrolled
+          ? (done ? `<a class="btn btn-sm btn-outline-light go" href="${courseHref(c)}"><i class="bi bi-arrow-repeat"></i> Review</a>` : `<a class="btn btn-sm btn-primary go" href="${courseHref(c)}">${c.percent > 0 ? 'Continue' : 'Start'}</a>`)
+          : `<a class="btn btn-sm btn-outline-light go" href="${courseHref(c)}">${c.price > 0 ? 'View course' : 'Start free'}</a>`;
+        return `<div class="sk-course">${imgTag(c, 'sk-thumb')}
+          <div class="body"><a class="title" href="course.html?id=${c.courseId}">${esc(c.title)}</a>
+            <div class="small text-secondary mb-1">${c.lessons} lessons · ${money(c.price)}${c.enrolled ? '' : ' · not enrolled'}</div>
+            <div class="d-flex align-items-center gap-2"><div class="sk-bar flex-grow-1${done ? ' done' : ''}"><i style="width:${c.percent}%"></i></div><small class="text-secondary" style="width:38px;text-align:right">${c.percent}%</small></div></div>${cta}</div>`;
+      }
+
+      function panel() {
+        const s = find(sel), a = s.assessment, t = s.badge && s.badge.tier, best = a.best;
+        const hasQ = s.questionCount > 0;
+        const checkBtn = hasQ ? `<a class="btn ${best == null ? 'btn-primary' : 'btn-outline-light'}" href="${quizHref(s)}"><i class="bi bi-patch-question-fill"></i> ${best == null ? 'Take the skill check' : 'Retake the check'}</a>` : '<span class="small text-secondary">No questions yet</span>';
+
+        const scale = best == null ? '' : `<div class="sk-scale"><div class="fill" style="width:${best}%"></div>
+          ${data.tiers.map(x => `<div class="mark" style="left:${x.min}%"><span>${TIER[x.tier]} ${x.min}%</span></div>`).join('')}<div class="you" style="left:${Math.max(4, Math.min(best, 96))}%">${best}%</div></div>`;
+        const check = `<li class="sk-step ${a.attempts ? 'done' : 'active'}"><span class="sk-dot"><i class="bi ${a.attempts ? 'bi-check-lg' : 'bi-clipboard-check'}"></i></span>
+          <div class="sk-box"><div class="d-flex flex-wrap align-items-center gap-3">${medal(t, 48)}
+            <div class="flex-grow-1"><b>Skill check</b><div class="small text-secondary">${best == null ? 'Ten questions, easy to hard. Find out where to start and earn your first badge.' : 'Best score <b class="text-reset">' + best + '%</b> · starting level <b class="text-reset">' + a.level + '</b> · ' + a.attempts + (a.attempts === 1 ? ' attempt' : ' attempts')}</div></div>${checkBtn}</div>${scale}</div></li>`;
+
+        const stages = s.stages.map(st => {
+          const cls = st.status === 'done' ? 'done' : (st.status === 'active' || (st.suggested && a.attempts && st.status !== 'empty')) ? 'active' : st.status === 'empty' ? 'dim' : '';
+          const skipped = a.attempts && st.index - 1 < ['Beginner', 'Intermediate', 'Advanced'].indexOf(a.level) && st.status === 'todo'; // only for stages not started yet
+          const tag = st.suggested && a.attempts && st.status !== 'empty' ? '<span class="badge bg-info text-dark ms-2">Start here</span>' : skipped ? '<span class="sk-chip ms-2">You can skip: you tested out</span>' : '';
+          const body = st.courses.length ? st.courses.map(courseRow).join('')
+            : `<div class="small text-secondary py-1"><i class="bi bi-hourglass-split"></i> No ${st.level} courses in this skill yet. ${st.index === 3 ? 'Earn the Gold badge to show mastery.' : ''}</div>`;
+          return `<li class="sk-step ${cls}"><span class="sk-dot">${st.status === 'done' ? '<i class="bi bi-check-lg"></i>' : st.index}</span>
+            <div class="sk-box"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1"><div><b>Stage ${st.index} · ${st.label}</b> <span class="sk-chip">${st.level}</span>${tag}</div>
+              ${st.percent == null ? '' : '<b>' + st.percent + '%</b>'}</div>${body}</div></li>`;
+        }).join('');
+
+        const goals = `<li class="sk-step ${t === 'GOLD' ? 'done' : ''}"><span class="sk-dot"><i class="bi bi-trophy-fill"></i></span>
+          <div class="sk-box"><b>Badge goals</b><div class="small text-secondary mb-2">Retake the skill check any time. A better score upgrades your badge and a worse one never takes it away.</div>
+            <div class="d-flex flex-wrap gap-4">${data.tiers.map(x => { const got = t && RANK[t] >= RANK[x.tier];
+              return `<div class="d-flex align-items-center gap-2">${medal(got ? x.tier : null, 40)}<div><b class="sk-tier-name ${x.tier}">${TIER[x.tier]}</b><div class="small text-secondary">${got ? 'Earned' : 'Score ' + x.min + '%+'}</div></div></div>`; }).join('')}</div></div></li>`;
+
+        const n = s.next, nextHref = n.type === 'continue' ? 'learn.html?id=' + n.courseId : n.type === 'start' ? 'course.html?id=' + n.courseId : quizHref(s);
+        const nextBox = n.type === 'done' ? '<div class="small text-success"><i class="bi bi-stars"></i> ' + esc(n.reason) + '</div>'
+          : `<div class="sk-next mb-3"><div class="flex-grow-1"><div class="small text-secondary">Next step</div><b>${esc(n.type === 'assessment' ? n.title : (n.type === 'continue' ? 'Continue: ' : 'Start: ') + n.title)}</b><div class="small text-secondary">${esc(n.reason)}</div></div>
+              ${n.type === 'assessment' && !hasQ ? '' : '<a class="btn btn-sm btn-primary" href="' + nextHref + '">Go <i class="bi bi-arrow-right"></i></a>'}</div>`;
+
+        $('#panel').innerHTML = `<div class="glass p-3 p-md-4" style="--c:${esc(s.color)}">
+          <div class="d-flex flex-wrap align-items-center gap-3 mb-3"><span class="sk-ico" style="width:56px;height:56px;font-size:1.6rem"><i class="bi ${esc(s.icon)}"></i></span>
+            <div class="flex-grow-1"><h2 class="h4 mb-1">${esc(s.name)} roadmap</h2><div class="text-secondary small">${esc(s.description)}</div></div>
+            <div class="sk-ring" style="--p:${s.progress.percent};--c:${esc(s.color)}"><div>${s.progress.percent}%<small>progress</small></div></div></div>
+          ${nextBox}<ol class="sk-line">${check}${stages}${goals}</ol></div>`;
+      }
+
+      function select(id, scroll) {
+        sel = +id; picker(); panel();
+        history.replaceState(null, '', '?skill=' + sel);
+        if (scroll) $('#panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      $('#page').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) select(b.dataset.pick, true); };
+
+      try {
+        data = await api('/skills/roadmap');
+        $('#page').innerHTML = '<div id="top"></div><h2 class="h5 mb-3">Choose a skill</h2><div class="row g-3 mb-4" id="pick"></div><div id="panel"></div>';
+        if (!data.skills.length) { $('#page').innerHTML = '<div class="glass p-5 text-center"><i class="bi bi-hourglass-split fs-1 text-info"></i><h3 class="mt-2">No skills yet</h3><p class="text-secondary mb-0">Skill checks appear here as soon as they are set up.</p></div>'; return; }
+        hero();
+        const want = new URLSearchParams(location.search).get('skill');
+        const start = find(want) || (data.summary.recommended && find(data.summary.recommended.skillId)) || data.skills[0];
+        select(start.skillId, false);
+      } catch (x) { $('#page').innerHTML = '<div class="glass p-5 text-center"><i class="bi bi-exclamation-triangle fs-1 text-warning"></i><h3 class="mt-2">Could not load your skills</h3><p class="text-secondary">' + esc(x.message || 'Please try again.') + '</p><button class="btn btn-primary" onclick="location.reload()">Try again</button></div>'; }
+    })();
+  </script>
+</body>
+
+</html>

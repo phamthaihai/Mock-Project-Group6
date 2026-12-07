@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+    <title>SkillTrail - Feedback</title>
+</head>
+
+<body>
+    <main class="flex-grow-1">
+        <section class="page-hero" style="--hero-img:url('https://picsum.photos/seed/skilltrail-feedback/1800/700')">
+            <i class="ph-shape a"></i><i class="ph-shape b"></i><i class="ph-shape c"></i><i class="ph-shape d"></i>
+            <div class="container position-relative" style="z-index:2">
+                <div class="crumbs mb-2" data-reveal><a href="index.html">Home</a> <i class="bi bi-chevron-right mx-1"></i> Feedback</div>
+                <span class="eyebrow" data-reveal>Help us improve</span>
+                <h1 data-reveal style="--delay:80ms">Share your feedback</h1>
+                <p data-reveal style="--delay:160ms">Tell us what works and what does not. You will get a confirmation email right away.</p>
+            </div>
+            <svg class="wave-bottom" viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0 30 C240 70 480 -10 720 28 C960 66 1200 0 1440 34 L1440 60 L0 60 Z"/></svg>
+        </section>
+
+        <section class="container py-5">
+            <div class="row justify-content-center">
+                <div class="col-lg-7">
+                    <div class="glass p-4 p-md-5" id="fbCard">
+                        <span class="eyebrow">Feedback form</span>
+                        <h2 class="fw-bold mt-2 mb-4">We are listening</h2>
+                        <form id="fbForm" novalidate>
+                            <div class="row g-3">
+                                <div class="col-md-6"><label class="form-label small">Name</label><input name="name" class="form-control" placeholder="Full name" maxlength="100" required></div>
+                                <div class="col-md-6"><label class="form-label small">Email</label><input name="email" type="email" class="form-control" placeholder="name@example.com" maxlength="150" required></div>
+                                <div class="col-12"><label class="form-label small">Message</label><textarea name="message" rows="6" class="form-control" placeholder="Your feedback (at least 10 characters)" maxlength="2000" required></textarea></div>
+                                <div class="col-12"><button class="btn btn-primary btn-lg-x w-100" id="fbBtn"><i class="bi bi-send me-2"></i>Send feedback</button></div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="glass p-4 p-md-5 text-center d-none" id="fbDone">
+                        <div class="display-4 mb-2" id="fbIcon">✅</div>
+                        <h2 class="fw-bold mb-2" id="fbTitle">Thank you!</h2>
+                        <p class="text-secondary mb-4" id="fbText"></p>
+                        <button class="btn btn-outline-light" id="fbAgain"><i class="bi bi-arrow-repeat me-1"></i>Send another</button>
+                        <a class="btn btn-primary ms-2" href="courses.html">Browse courses</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/common.js"></script>
+    <script>
+        const F = $('#fbForm');
+        if (state.user) { F.name.value = state.user.fullName || ''; F.email.value = state.user.email || ''; }
+        F.onsubmit = async e => {
+            e.preventDefault();
+            const d = formData(F);
+            if (!d.name.trim()) return toast('Name is required', 'danger');
+            if (!/^\S+@\S+\.\S+$/.test(d.email.trim())) return toast('Enter a valid email', 'danger');
+            if (d.message.trim().length < 10) return toast('Message must be at least 10 characters', 'danger');
+            const btn = $('#fbBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Sending...';
+            try {
+                const r = await api('/feedback', 'POST', { name: d.name.trim(), email: d.email.trim(), message: d.message.trim() });
+                $('#fbCard').classList.add('d-none'); $('#fbDone').classList.remove('d-none');
+                $('#fbIcon').textContent = r.emailSent ? '✅' : '📨';
+                $('#fbTitle').textContent = 'Thank you, ' + d.name.trim().split(/\s+/).pop() + '!';
+                $('#fbText').textContent = r.emailSent
+                    ? 'We value your feedback and will get back to you soon! A confirmation email is on its way to ' + d.email.trim() + '.'
+                    : 'We saved your feedback and will get back to you soon, but the confirmation email could not be sent right now.';
+                F.message.value = '';
+            } catch (x) { toast(x.message || 'Could not send your feedback', 'danger'); }
+            finally { btn.disabled = false; btn.innerHTML = '<i class="bi bi-send me-2"></i>Send feedback'; }
+        };
+        $('#fbAgain').onclick = () => { $('#fbDone').classList.add('d-none'); $('#fbCard').classList.remove('d-none'); };
+    </script>
+</body>
+
+</html>

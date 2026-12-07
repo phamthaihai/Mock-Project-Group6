@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/learn.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <link href="css/skills.css" rel="stylesheet">
+  <title>SkillTrail - Skill check</title>
+</head>
+
+<body>
+  <main class="flex-grow-1 container py-4" id="page">
+    <div class="text-center p-5">
+      <div class="spinner-border"></div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    /* skill-quiz.html?skill=<skillId>: one skill check. GET /api/skills/{id}/quiz, then POST /api/skills/{id}/attempts */
+    if (guard()) (async () => {
+      const skillId = new URLSearchParams(location.search).get('skill');
+      const TIER = { BRONZE: 'Bronze', SILVER: 'Silver', GOLD: 'Gold' }, LEVEL = ['', 'Easy', 'Medium', 'Hard'], RING = { BRONZE: '#cd7f32', SILVER: '#b8c2cc', GOLD: '#f5b301' };
+      let qz, view = 'intro', cur = 0, answers = {}, result = null, busy = false;
+
+      const medal = (tier, size = 52, pop = false) => `<span class="sk-medal ${tier || 'locked'}${pop ? ' pop' : ''}" style="--s:${size}px"><i class="bi ${tier ? 'bi-award-fill' : 'bi-lock-fill'}"></i></span>`;
+      const crumb = '<div class="mb-3"><a href="skills.html?skill=' + esc(skillId) + '" class="text-secondary small"><i class="bi bi-arrow-left"></i> Back to my roadmap</a></div>';
+      const answeredCount = () => qz.questions.filter(q => answers[q.questionId]).length;
+      const tiersLegend = () => qz.tiers.map(t => `<span class="d-inline-flex align-items-center gap-2 me-3">${medal(t.tier, 28)}<span><b class="sk-tier-name ${t.tier}">${TIER[t.tier]}</b> <span class="small text-secondary">${t.min}%+</span></span></span>`).join('');
+
+      /* ---------- intro ---------- */
+      function intro() {
+        view = 'intro'; const a = qz.assessment, t = qz.badge && qz.badge.tier;
+        $('#page').innerHTML = `${crumb}<div class="glass quiz-card text-center" style="--c:${esc(qz.color)}">
+          <div class="sk-ico mx-auto mb-3" style="width:72px;height:72px;font-size:2rem;border-radius:20px"><i class="bi ${esc(qz.icon)}"></i></div>
+          <span class="badge bg-secondary mb-2">Skill check</span>
+          <h2 class="mb-2">${esc(qz.name)}</h2><p class="text-secondary">${esc(qz.description)}</p>
+          <div class="row g-3 my-3 justify-content-center">${[{ i: 'bi-list-ol', t: qz.questions.length + ' questions' }, { i: 'bi-graph-up', t: 'Easy to hard' }, { i: 'bi-award', t: 'Badge from ' + qz.tiers[0].min + '%' }, { i: 'bi-arrow-repeat', t: 'Retake any time' }]
+            .map(x => '<div class="col-6 col-md-3"><div class="glass p-3 h-100"><i class="bi ' + x.i + ' fs-4 text-info"></i><div class="small mt-1">' + x.t + '</div></div></div>').join('')}</div>
+          <div class="my-3">${tiersLegend()}</div>
+          ${a.attempts ? `<p class="mb-3 d-flex flex-wrap justify-content-center align-items-center gap-2">${medal(t, 32)}Best score <b>${a.best}%</b> · ${a.attempts} ${a.attempts === 1 ? 'attempt' : 'attempts'}${t ? ' · <span class="sk-tier-name ' + t + ' fw-bold">' + TIER[t] + ' badge</span>' : ''}</p>` : ''}
+          ${qz.tracked ? '' : '<p class="small text-warning"><i class="bi bi-eye"></i> Admin preview: your answers are not saved.</p>'}
+          <button class="btn btn-primary btn-lg px-5" id="start"><i class="bi bi-play-fill"></i> ${a.attempts ? 'Try again' : 'Start the check'}</button>
+          <p class="sk-hint mt-3 mb-0">Answer as many as you can. Unanswered questions count as wrong. Your best badge is always kept.</p></div>`;
+        $('#start').onclick = start;
+      }
+
+      async function start() {
+        try { qz = await api('/skills/' + skillId + '/quiz'); } catch (x) { return toast(x.message || 'Could not start the check', 'danger'); } // fresh question and option order each time
+        answers = {}; cur = 0; result = null; view = 'run'; run();
+      }
+
+      /* ---------- one question at a time ---------- */
+      function run() {
+        const q = qz.questions[cur], n = qz.questions.length, last = cur === n - 1, count = answeredCount();
+        $('#page').innerHTML = `<div class="quiz-card glass">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><div class="small text-secondary">${esc(qz.name)} · skill check</div><b>Question ${cur + 1} of ${n}</b></div><span class="sk-qlevel l${q.level}">${LEVEL[q.level]}</span></div>
+          <div class="sk-bar mb-3" style="--c:${esc(qz.color)}"><i style="width:${count / n * 100}%"></i></div>
+          <div class="qdots mb-4">${qz.questions.map((x, i) => '<button class="qdot' + (answers[x.questionId] ? ' answered' : '') + (i === cur ? ' current' : '') + '" data-go="' + i + '" aria-label="Question ' + (i + 1) + '">' + (i + 1) + '</button>').join('')}</div>
+          <h4 class="mb-3">${esc(q.text)}</h4>
+          ${q.options.map((o, i) => { const on = answers[q.questionId] === o.optionId; return '<button class="opt' + (on ? ' sel' : '') + '" data-opt="' + o.optionId + '"><span class="mk">' + (on ? '<i class="bi bi-check-lg"></i>' : '') + '</span><span>' + esc(o.text) + '</span><span class="ms-auto sk-hint d-none d-md-inline">' + (i + 1) + '</span></button>'; }).join('')}
+          <div class="d-flex justify-content-between align-items-center mt-4 gap-2 flex-wrap">
+            <button class="btn btn-outline-light" id="prev" ${cur ? '' : 'disabled'}><i class="bi bi-chevron-left"></i> Previous</button><small class="text-secondary">${count}/${n} answered</small>
+            ${last ? '<button class="btn btn-success" id="submit"><i class="bi bi-send-check"></i> Submit</button>' : '<button class="btn btn-primary" id="next">Next <i class="bi bi-chevron-right"></i></button>'}</div></div>`;
+      }
+
+      async function submit() {
+        if (busy) return;
+        const missing = qz.questions.length - answeredCount();
+        if (missing && !await confirmBox(missing + ' question' + (missing > 1 ? 's are' : ' is') + ' unanswered and will count as wrong. Submit anyway?', { title: 'Submit skill check?', confirmText: 'Submit', danger: false })) return;
+        busy = true;
+        try { result = await api('/skills/' + skillId + '/attempts', 'POST', { answers: answers }); view = 'result'; showResult(); }
+        catch (x) { toast(x.message || 'Could not submit', 'danger'); }
+        finally { busy = false; }
+      }
+
+      /* ---------- result ---------- */
+      function showResult() {
+        const r = result, t = r.tier, color = RING[t] || '#f59e0b', earned = r.newBadge || r.upgradedBadge;
+        const head = t
+          ? (earned ? `${TIER[t]} badge ${r.upgradedBadge ? 'unlocked: upgraded!' : 'earned!'}` : `${TIER[t]} level reached`)
+          : 'Not quite there yet';
+        const sub = t
+          ? (earned ? 'It is now on your roadmap and badge shelf.' : (r.badgeTier && r.badgeTier !== t ? 'You keep your best badge: ' + TIER[r.badgeTier] + '.' : 'Same as your best badge, nice and steady.'))
+          : 'You need ' + qz.tiers[0].min + '% for the Bronze badge. Read the explanations below, follow the roadmap and try again.';
+        const n = r.next, nextHref = n && (n.type === 'continue' ? 'learn.html?id=' + n.courseId : n.type === 'start' ? 'course.html?id=' + n.courseId : null);
+        const by = r.breakdown.map(b => `<div class="sk-break"><span>${b.label}</span><div class="sk-bar${b.correct === b.total ? ' done' : ''}"><i style="width:${b.correct / b.total * 100}%"></i></div><b class="text-end">${b.correct}/${b.total}</b></div>`).join('');
+        $('#page').innerHTML = `${crumb}<div class="quiz-card glass" style="--c:${esc(qz.color)}">
+          <div class="text-center mb-4">
+            <div class="score-ring" style="--p:${r.score};--c:${color}"><div>${r.score}%</div></div>
+            <div class="d-flex justify-content-center mb-2">${medal(t, 64, earned)}</div>
+            <h2 class="mb-1">${head}</h2><p class="text-secondary mb-2">${sub}</p>
+            <p class="mb-3">You answered <b>${r.correctCount} of ${r.total}</b> correctly. Starting level for this skill: <span class="sk-chip fw-bold">${r.level}</span></p>
+            ${r.tracked ? '' : '<p class="small text-warning"><i class="bi bi-eye"></i> Admin preview: this attempt was not saved.</p>'}
+            <div class="text-start mx-auto mb-4" style="max-width:420px">${by}</div>
+            ${n && n.type !== 'done' && r.tracked ? `<div class="sk-next text-start mb-3"><div class="flex-grow-1"><div class="small text-secondary">Recommended next step</div><b>${esc(n.type === 'assessment' ? n.title : (n.type === 'continue' ? 'Continue: ' : 'Start: ') + n.title)}</b><div class="small text-secondary">${esc(n.reason)}</div></div>${nextHref ? '<a class="btn btn-sm btn-primary" href="' + nextHref + '">Go <i class="bi bi-arrow-right"></i></a>' : ''}</div>` : ''}
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+              <a class="btn btn-primary" href="skills.html?skill=${esc(skillId)}"><i class="bi bi-signpost-split"></i> See my roadmap</a>
+              <button class="btn btn-outline-light" id="retry"><i class="bi bi-arrow-repeat"></i> ${t ? 'Retake for a better score' : 'Try again'}</button></div></div>
+          <h5 class="mb-3"><i class="bi bi-clipboard-check"></i> Review your answers</h5>
+          ${qz.questions.map((q, i) => {
+            const picked = answers[q.questionId], right = r.correct[q.questionId], good = picked === right;
+            return `<div class="glass p-3 mb-3"><div class="d-flex justify-content-between gap-2"><b>${i + 1}. ${esc(q.text)}</b><span class="badge ${good ? 'bg-success' : 'bg-danger'} align-self-start">${good ? 'Correct' : picked ? 'Wrong' : 'Skipped'}</span></div><div class="mt-2">${q.options.map(o => {
+              const isPick = o.optionId === picked, isRight = o.optionId === right, cls = isPick && isRight ? 'right' : isPick ? 'wrong' : isRight ? 'missed' : '', icon = isPick && !isRight ? 'bi-x-lg' : (isRight ? 'bi-check-lg' : '');
+              return '<div class="opt ' + cls + '" style="cursor:default"><span class="mk">' + (icon ? '<i class="bi ' + icon + '"></i>' : '') + '</span><span>' + esc(o.text) + (isPick ? ' <small class="text-secondary">(your answer)</small>' : '') + '</span></div>'; }).join('')}</div>
+              ${r.explanations[q.questionId] ? '<div class="sk-explain"><i class="bi bi-info-circle"></i> ' + esc(r.explanations[q.questionId]) + '</div>' : ''}</div>`; }).join('')}</div>`;
+        $('#retry').onclick = start;
+        window.scrollTo({ top: 0 });
+        if (earned) { confetti(); toast(TIER[t] + ' badge ' + (r.upgradedBadge ? 'upgraded' : 'earned') + '!'); }
+      }
+
+      /* ---------- events ---------- */
+      $('#page').onclick = e => {
+        if (view !== 'run') return;
+        const q = qz.questions[cur], o = e.target.closest('[data-opt]');
+        if (o) { answers[q.questionId] = +o.dataset.opt; return run(); }
+        const g = e.target.closest('[data-go]'); if (g) { cur = +g.dataset.go; return run(); }
+        if (e.target.closest('#next')) { cur++; return run(); }
+        if (e.target.closest('#prev')) { cur--; return run(); }
+        if (e.target.closest('#submit')) return submit();
+      };
+      addEventListener('keydown', e => { // 1-4 pick an option, arrows move between questions
+        if (view !== 'run' || e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+        const q = qz.questions[cur];
+        if (/^[1-9]$/.test(e.key) && q.options[+e.key - 1]) { answers[q.questionId] = q.options[+e.key - 1].optionId; run(); }
+        else if (e.key === 'ArrowRight' && cur < qz.questions.length - 1) { cur++; run(); }
+        else if (e.key === 'ArrowLeft' && cur > 0) { cur--; run(); }
+      });
+      addEventListener('beforeunload', e => { if (view === 'run' && Object.keys(answers).length) { e.preventDefault(); e.returnValue = ''; } });
+
+      try { qz = await api('/skills/' + skillId + '/quiz'); intro(); }
+      catch (x) { flash(x.message || 'This skill check is not available', 'warning'); location.href = 'skills.html'; }
+    })();
+  </script>
+</body>
+
+</html>

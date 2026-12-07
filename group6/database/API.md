@@ -6,11 +6,8 @@ The front-end mock (`js/common.js`, function `mock`) returns exactly these shape
 ## Auth and profile
 | Method | URL | Who | Notes |
 |---|---|---|---|
-| POST | /auth/register | public | `{fullName,email,password}` -> `{message,redirectTo}`; sends a 20-second email verification link. Password: 8-128 chars, upper/lowercase, digit, special character. 400 invalid, 409 email exists |
-| GET | /auth/verify?token=... | public | Verifies the email once before token expiry, then redirects to `/login?verified=true`; invalid/expired token returns 400 |
-| POST | /auth/login | public | `{email,password}` -> `{token, user:{userId,fullName,email,role}}`. Bearer token expires after 12 hours. 401 wrong, 403 unverified/locked |
-| GET | /oauth2/authorization/google | public | Starts Google OAuth2 login; callback returns the same token/user JSON as password login |
-| GET | /oauth2/authorization/facebook | public | Starts Facebook OAuth2 login; callback returns the same token/user JSON as password login |
+| POST | /auth/register | public | `{fullName,email,password}` -> new STUDENT. 400 invalid, 409 email exists |
+| POST | /auth/login | public | `{email,password}` -> `{token, user:{userId,fullName,email,role}}`. 401 wrong, 403 locked |
 | GET / PUT | /users/me | any | `{userId,fullName,email,role,locked}` / body `{fullName}` |
 | PUT | /users/me/password | any | `{currentPassword,newPassword}` 400 if wrong. If the account has no password yet (Google sign-up), `currentPassword` is not required; `GET /users/me` should return `hasPassword` (boolean) |
 | GET / POST | /notifications/me, /notifications/read | any | `[{notificationId,message,link,read,createdAt}]`, POST marks all read |
@@ -23,7 +20,7 @@ The front-end mock (`js/common.js`, function `mock`) returns exactly these shape
 | GET | /courses/{id} | Course outline. Non-PUBLISHED: only owner or ADMIN, else 404 |
 | GET | /courses/{id}/reviews | `[{reviewId,userId,userName,rating,comment,createdAt}]` |
 | GET | /courses/{id}/progress | `{enrolled,completed:[lessonId],percent,nextLessonId}` (public: enrolled=false when logged out) |
-| GET | /lessons/{id} | full lesson. Preview lessons: anyone. Otherwise enrolled, owner or ADMIN: 401 logged out, 403 not enrolled |
+| GET | /lessons/{id} | full lesson. Preview lessons and every lesson of a free PUBLISHED course: anyone, guests included. Paid courses: enrolled, owner or ADMIN, 401 logged out, 403 not enrolled |
 
 **Course** = `{courseId,title,description,categoryId,category,level,price,imageUrl,status,rejectReason,instructor:{userId,fullName},language,durationHours,details:{tagline,learn[],requirements[],skills[],instructorBio},rating,ratingCount,enrolledCount,lessonCount,sections:[Section]}`
 **Section** = `{sectionId,title,position,lessons:[{lessonId,title,type,minutes,preview,position}],quiz:{quizId,title,passScore,maxAttempts,questionCount}|null}` (lesson content is NOT in the outline)
@@ -38,7 +35,19 @@ The front-end mock (`js/common.js`, function `mock`) returns exactly these shape
 | PUT | /courses/{id}/progress | `{lessonId,done}` -> progress object. Idempotent. 403 if not enrolled |
 | GET | /quizzes/{id} | questions WITHOUT correct flags + `{passScore,maxAttempts,attemptsUsed,bestScore,passed}` |
 | POST | /quizzes/{id}/attempts | `{answers:{questionId:optionId}}` -> `{score,passed,passScore,correctCount,total,correct:{questionId:optionId},attemptsUsed}`. 400 unanswered, 409 attempts used up |
-| POST / PUT / DELETE | /courses/{id}/reviews, /reviews/{id} | `{rating 1-5,comment}`. 403 not enrolled / not yours, 409 reviewed twice. ADMIN may delete any |
+| POST / PUT / DELETE | /courses/{id}/reviews, /reviews/{id} | `{rating 0.5-5 in steps of 0.5 (3, 3.5, 4, 4.5 ...),comment}`. 403 not enrolled / not yours, 409 reviewed twice. ADMIN may delete any |
+
+## Personal courses (STUDENT only; ADMIN gets 403 "Students only", guests 401)
+A personal course is a private study course. `Courses.IsPersonal = 1`, `status` stays `DRAFT`, price is always 0. It never appears in `/courses`, the admin lists or the admin stats, and an ADMIN can only open it while a publish request is pending. After it is made public, the creator and any admin can still edit it (details, sections, lessons, quiz). The creator cannot change the price, delete it or submit it; only an admin can. When the creator saves any change to a public (or rejected) course, it goes back to `PENDING` and an admin approves or rejects the changes (`POST /admin/courses/{id}/approve|reject`); until then it is hidden from the catalog and from learners. Course JSON has `personal` (false = already public). The owner is auto-enrolled, so progress, `learn.html` and quizzes work as for any course. Run `database/personal-courses.sql` on an existing database.
+| Method | URL | Notes |
+|---|---|---|
+| GET | /personal/courses | the student's own personal courses: `[Course + percent]` |
+| POST | /personal/courses | `{title,description,categoryId,level,imageUrl,lessons:[title]}` -> Course. `lessons` (optional, max 50) become TEXT lessons in a "Getting Started" section. 400 invalid, 400 after 20 courses |
+| GET | /instructor/courses/{id} | owner only: full course with lesson content |
+| PUT / DELETE | /courses/{id} | owner only; price is forced to 0; delete also removes progress |
+| POST | /courses/{id}/sections, PUT/DELETE /sections/{id}, POST /sections/{id}/lessons, PUT/DELETE /lessons/{id}, `/move`, PUT/DELETE /sections/{id}/quiz | owner only (same shapes as course management below) |
+| POST | /courses/{id}/submit | 400 for personal courses |
+| DELETE | /courses/{id}/enroll, POST /courses/{id}/reviews | 400 for personal courses |
 
 ## Course management (ADMIN only)
 | Method | URL | Notes |
@@ -79,14 +88,7 @@ Sections and lessons inside a course reuse the existing `/courses/{id}/sections`
 The server writes one `ActivityLogs` row (see schema.sql) at register, login (also failed or blocked), password change, role/lock change, enroll, unenroll, payment and course completion.
 Admin account: `admin@gmail.com` / `123456` (inserted by schema.sql). The mock also has `admin@skilltrail.com` / `admin123`.
 
-Authentication setup:
-- For a fresh database, run `schema.sql`. For an existing database, run `auth-migration.sql`; it preserves existing users as verified.
-- Configure `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` for SQL Server.
-- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, and `SMTP_PASSWORD` to send verification emails. Registration returns an error if email delivery fails.
-- Set `APP_BASE_URL` to the public application URL so verification links point to the correct server.
-- Google OAuth2 credentials: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Facebook credentials: `FACEBOOK_CLIENT_ID` and `FACEBOOK_CLIENT_SECRET`. Both are intentionally empty by default; each provider is enabled only when both values are present. Register the callback URLs as `<APP_BASE_URL>/login/oauth2/code/google` and `<APP_BASE_URL>/login/oauth2/code/facebook`.
-
-## Help & Support (index.html #support)
+## Help & Support (support.html #support)
 | Method | URL | Who | Notes |
 |---|---|---|---|
 | POST | /support | public (guests too) | `{name,email,category,courseId?,subject,message}` -> `{ticketId}`. `category` PAYMENT/COURSE/ACCOUNT/OTHER. When logged in, name and email come from the account. 400 invalid (subject 3+ chars, message 10+ chars) |
@@ -106,6 +108,31 @@ Admin approves/rejects a course -> the course's instructor profile. A student en
 | POST | /cart/{courseId} | add. 404 unpublished or missing, 400 own course (or ADMIN), 409 already enrolled / already in cart |
 | DELETE | /cart/{courseId} | remove one. 404 if it is not in the cart |
 | DELETE | /cart | empty the cart |
-| POST | /cart/checkout | `{paymentMethod}` (CARD/EWALLET/BANK/DEMO, required when the cart has a paid course) -> `{orderNumber,paymentMethod,items:[{enrollmentId,courseId,title,price}],skipped:[{courseId,title}],total}`. Enrolls in every course, writes the same ENROLLED / PAID logs and instructor notifications as `POST /courses/{id}/enroll`, then empties the cart. Courses that became unavailable (unpublished, now owned, already enrolled) are returned in `skipped`. 400 empty cart or missing method |
+| POST | /cart/checkout | `{paymentMethod}` (CARD/EWALLET/BANK/DEMO/WALLET, required when the cart has a paid course; WALLET takes the total from the balance and answers 402 when it is not enough) -> `{orderNumber,paymentMethod,items:[{enrollmentId,courseId,title,price}],skipped:[{courseId,title}],total}`. Enrolls in every course, writes the same ENROLLED / PAID logs and instructor notifications as `POST /courses/{id}/enroll`, then empties the cart. Courses that became unavailable (unpublished, now owned, already enrolled) are returned in `skipped`. 400 empty cart or missing method |
 
 The navbar cart badge calls `GET /cart`; if the endpoint is missing the icon hides itself.
+
+## Account extras (implemented by the Spring Boot API)
+| Method | URL | Who | Notes |
+|---|---|---|---|
+| POST | /auth/register | public | `{fullName,email,password}` -> 201 `{userId,fullName,email,role,verificationRequired:true,emailSent}`. The account is saved with `Verified = 0` and a 6-digit code is emailed (BCrypt hash in `EmailVerifications`, 10 minutes, 5 tries, 60 s between sends). 400 invalid (same rules as `validateSignup` in common.js), 409 email already registered and verified |
+| POST | /auth/verify-email | public | `{email,code}` -> 204. 400 "Verification code is invalid or expired" |
+| POST | /auth/resend-code | public | `{email}` -> `{message}` (same answer whether or not the email exists). 429 when asked again within 60 s |
+| POST | /auth/login | public | `{email,password}` -> `{token,user}`. 401 wrong email or password, 403 locked, 403 "Please verify your email first" |
+| POST | /auth/google | public | `{credential}` (Google ID token) -> `{token,created,user}`. The token is checked with Google (tokeninfo) and its audience must equal `skilltrail.google.client-id`. A new account is created when the email is unknown; an existing account is linked and marked verified. 403 locked or unbound |
+| POST | /auth/forgot-password | public | `{email}` -> `{message}` (never says whether the email exists). A 6-digit code is emailed (10 minutes, 5 tries, one per 60 s) |
+| POST | /auth/reset-password | public | `{email,code,newPassword}` -> 204. 400 invalid or expired code, 400 password shorter than 6 |
+| PUT | /users/me/password | any | `{currentPassword,newPassword}` -> 204. A Google-only account (no password) may set one without `currentPassword` |
+| POST | /users/me/google/unbind | any | `{newPassword?,force?}` -> 204. A Google-only account must send `newPassword` (6+ chars) or `force:true` |
+| GET/PUT | /users/me | any | `{userId,fullName,email,role,locked,author,avatar,hasPassword,googleLinked}`; PUT takes `{fullName,avatar?}` |
+
+Tokens are HS256 JWTs (`skilltrail.jwt.secret`, 7 days). The user is reloaded from the database on every request, so a lock or role change applies immediately.
+Run order for the database: `schema.sql`, `seed-courses.sql`, `roadmap-courses.sql` (fills every roadmap stage; the app also runs it at startup when a stage is empty), `email-verification.sql`, `backend-api.sql` (adds `Users.Avatar`, `Users.GoogleLinked` and `PasswordResets`).
+
+## Balance (wallet), students only
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /wallet | `{balance,minTopUp,maxTopUp,transactions:[{txId,type TOPUP/PURCHASE,amount,balanceAfter,paymentMethod,reference,note,createdAt}]}` (latest 20) |
+| POST | /wallet/topup | `{amount (whole VND, 10,000 to 20,000,000), paymentMethod CARD/EWALLET/BANK}` -> `{reference TU-000001,amount,balance,paymentMethod}`. Writes a PAYMENT / TOPUP log and sends the thank-you email after the commit. 400 bad amount or method, 403 admin |
+| POST | /courses/{id}/enroll | `paymentMethod: "WALLET"` also works: the price is taken from the balance, 402 when it is not enough (nothing is enrolled) |

@@ -1,14 +1,14 @@
   <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" data-bs-theme="dark">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <script src="/js/theme.js"></script>
+  <script src="js/theme.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="/css/admin-skilltrail.css" rel="stylesheet">
-  <link href="/css/admin-theme.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
   <style>
     .opt-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
     .q-card { border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 0.8rem; margin-bottom: 0.8rem; }
@@ -28,11 +28,57 @@
       color: var(--bs-secondary-color);
     }
 
-    .admin-tabs .nav-link {
-      border-radius: 50rem;
-      margin-right: 0.4rem;
-      margin-bottom: 0.4rem;
+    /* ---- admin layout: sidebar + content ---- */
+    .admin-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    .admin-side { position: sticky; top: 88px; padding: .85rem; max-height: calc(100vh - 104px); overflow-y: auto; scrollbar-width: thin; }
+    #tabs { display: flex; flex-direction: column; gap: .15rem; }
+    .side-label { font-size: .68rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--bs-secondary-color); padding: 1rem .85rem .35rem; }
+    .side-label:first-child { padding-top: .25rem; }
+    .admin-side .nav-link { display: flex; align-items: center; gap: .7rem; width: 100%; border: 0; background: transparent; text-align: left; padding: .62rem .85rem;
+      border-radius: 12px; color: var(--bs-body-color); font-weight: 500; font-size: .93rem; transition: background .2s, color .2s, transform .2s; }
+    .admin-side .nav-link i { font-size: 1.05rem; width: 1.25rem; text-align: center; opacity: .85; }
+    .admin-side .nav-link:hover { background: rgba(109, 93, 252, .14); color: var(--bs-body-color); transform: translateX(2px); }
+    .admin-side .nav-link.active { background: var(--grad); color: #fff; box-shadow: 0 8px 20px rgba(109, 93, 252, .4); transform: none; }
+    .admin-side .nav-link.active i { opacity: 1; }
+    /* style.css forces `.nav-link.active { color: pink !important }`, which made the selected label unreadable on the pink gradient.
+       Selected tab = white text on a slightly deeper purple-to-magenta gradient (white stays above 4.5:1 contrast on both ends). */
+    .admin-side .nav-link.active,
+    .admin-side .nav-link.active:hover,
+    .admin-side .nav-link.active:focus-visible { background: linear-gradient(135deg, #5444e8, #c2307f); color: #fff !important; font-weight: 600; text-shadow: 0 1px 2px rgba(20, 8, 60, .35); }
+    .admin-side .nav-link.active i { color: #fff; }
+    .admin-side .nav-link .badge { font-size: .7rem; }
+    @media (max-width: 991.98px) {
+      .admin-layout { grid-template-columns: 1fr; }
+      .admin-side { position: static; max-height: none; padding: .5rem; overflow: visible; }
+      #tabs { flex-direction: row; overflow-x: auto; gap: .35rem; scrollbar-width: thin; padding-bottom: .25rem; }
+      .side-label { display: none; }
+      .admin-side .nav-link { width: auto; flex: none; white-space: nowrap; }
     }
+    /* compact stat cards: icon chip on the left, number and label on the right */
+    .admin-stat { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "i n" "i l"; column-gap: .8rem; align-items: center; padding: .7rem 1rem; }
+    .admin-stat i { grid-area: i; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; font-size: 1.2rem;
+      background: rgba(109, 93, 252, .16); color: var(--brand1) !important; }
+    .admin-stat b { grid-area: n; font-size: 1.45rem; }
+    .admin-stat small { grid-area: l; }
+
+    /* ---- revenue ---- */
+    .rv-range .btn.active, .rv-range .btn:active { background: linear-gradient(135deg, #5444e8, #c2307f); border-color: transparent; color: #fff; }
+    .rv-chart { position: relative; width: 100%; }
+    .rv-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .rv-chart .rv-axis { font-size: 11px; fill: currentColor; opacity: .62; }
+    .rv-chart .rv-grid { stroke: currentColor; opacity: .12; }
+    .rv-chart .rv-bar { transition: opacity .15s; }
+    .rv-chart .rv-slot:hover + .rv-bar, .rv-chart .rv-bar.on { opacity: 1; filter: brightness(1.12); }
+    .rv-chart .rv-slot { fill: transparent; cursor: pointer; }
+    .rv-chart .rv-slot:hover { fill: rgba(109, 93, 252, .1); }
+    .rv-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 150px; padding: .5rem .7rem; border-radius: 10px; font-size: .8rem; line-height: 1.35;
+      background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid rgba(109, 93, 252, .45); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s; }
+    .rv-tip.show { opacity: 1; transform: none; }
+    .rv-tip b { display: block; font-size: .95rem; }
+    .rv-empty { position: absolute; inset: 0 0 38px 52px; display: grid; place-items: center; text-align: center; pointer-events: none; color: var(--bs-secondary-color); font-size: .92rem; }
+    .rv-up { color: #22c55e; } .rv-down { color: #ef4444; }
+    .rv-share { height: 6px; border-radius: 6px; background: rgba(109, 93, 252, .18); overflow: hidden; min-width: 90px; }
+    .rv-share > i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #6d5dfc, #ff5fa2); }
 
     .admin-table th {
       white-space: nowrap;
@@ -68,7 +114,7 @@
 </head>
 
 <body>
-  <main class="container py-5" style="max-width:1280px">
+  <main class="container py-5" style="max-width:1480px">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
       <div>
         <span class="eyebrow">ADMIN CONSOLE</span>
@@ -79,14 +125,31 @@
 
     <div class="row g-3 mb-4" id="stats"></div>
 
-    <ul class="nav nav-pills admin-tabs mb-3" id="tabs">
-      <li class="nav-item"><button class="nav-link active" data-tab="courses"><i class="bi bi-journal-richtext"></i> Courses</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="account"><i class="bi bi-person-lock"></i> Account logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="payment"><i class="bi bi-credit-card"></i> Payment logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="enrollment"><i class="bi bi-person-plus"></i> Enrollment logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="completion"><i class="bi bi-patch-check"></i> Completion logs</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="support"><i class="bi bi-life-preserver"></i> Support <span class="badge bg-danger d-none" id="tkBadge"></span></button></li>
-    </ul>
+    <div class="admin-layout">
+      <aside class="admin-side glass">
+        <nav id="tabs" aria-label="Admin sections">
+          <div class="side-label">Manage</div>
+          <button class="nav-link active" data-tab="courses"><i class="bi bi-journal-richtext"></i><span>Courses</span><span class="badge bg-danger ms-auto d-none" id="pendBadge" title="Courses waiting for approval"></span></button>
+          <button class="nav-link" data-tab="users"><i class="bi bi-people"></i><span>Users</span></button>
+          <button class="nav-link" data-tab="revenue"><i class="bi bi-graph-up-arrow"></i><span>Revenue</span></button>
+
+          <div class="side-label">Activity logs</div>
+          <button class="nav-link" data-tab="account"><i class="bi bi-person-lock"></i><span>Account &amp; login</span></button>
+          <button class="nav-link" data-tab="payment"><i class="bi bi-credit-card"></i><span>Payments</span></button>
+          <button class="nav-link" data-tab="enrollment"><i class="bi bi-person-plus"></i><span>Enrollments</span></button>
+          <button class="nav-link" data-tab="completion"><i class="bi bi-patch-check"></i><span>Completions</span></button>
+          <button class="nav-link" data-tab="bookings"><i class="bi bi-calendar-check"></i><span>Session bookings</span></button>
+
+          <div class="side-label">Tracking</div>
+          <button class="nav-link" data-tab="pages"><i class="bi bi-signpost-split"></i><span>Page visits</span></button>
+
+          <div class="side-label">Support &amp; AI</div>
+          <button class="nav-link" data-tab="support"><i class="bi bi-life-preserver"></i><span>Support</span><span class="badge bg-danger ms-auto d-none" id="tkBadge"></span></button>
+          <button class="nav-link" data-tab="feedback"><i class="bi bi-chat-heart"></i><span>Feedback</span></button>
+          <button class="nav-link" data-tab="chat"><i class="bi bi-robot"></i><span>Chatbot logs</span></button>
+        </nav>
+      </aside>
+      <div class="admin-main">
 
     <!-- Courses -->
     <section id="pane-courses" class="glass p-3 p-md-4">
@@ -121,6 +184,38 @@
       </div>
     </section>
 
+    <!-- Users -->
+    <section id="pane-users" class="glass p-3 p-md-4 d-none">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <h2 class="h5 mb-0 me-2">Users</h2>
+        <input id="uSearch" class="form-control" style="max-width:260px" placeholder="Search name or email">
+        <select id="uFilter" class="form-select" style="max-width:170px">
+          <option value="">All accounts</option>
+          <option value="ADMIN">Admins</option>
+          <option value="STUDENT">Students</option>
+          <option value="BANNED">Banned</option>
+        </select>
+        <span class="text-secondary small" id="uCount"></span>
+        <button class="btn btn-outline-light ms-auto" id="uRefresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      </div>
+      <p class="small text-secondary">Banned accounts cannot log in and are signed out right away. The original admin cannot be demoted or banned, and only the original admin can demote or ban other admins.</p>
+      <div class="table-responsive log-scroll">
+        <table class="table admin-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Enrolled</th>
+              <th>Joined</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="uBody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Support tickets -->
     <section id="pane-support" class="glass p-3 p-md-4 d-none">
       <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -151,6 +246,33 @@
       </div>
     </section>
 
+    <!-- Revenue -->
+    <section id="pane-revenue" class="glass p-3 p-md-4 d-none">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <h2 class="h5 mb-0 me-2">Revenue</h2>
+        <div class="btn-group rv-range" id="rvRange" role="group" aria-label="Time range">
+          <button type="button" class="btn btn-outline-light btn-sm" data-range="7d">7 days</button>
+          <button type="button" class="btn btn-outline-light btn-sm active" data-range="30d">30 days</button>
+          <button type="button" class="btn btn-outline-light btn-sm" data-range="12m">12 months</button>
+        </div>
+        <span class="text-secondary small" id="rvSpan"></span>
+        <div class="ms-auto d-flex gap-2">
+          <button class="btn btn-outline-light btn-sm" id="rvRefresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+          <button class="btn btn-outline-light btn-sm" id="rvCsv"><i class="bi bi-download"></i> CSV</button>
+        </div>
+      </div>
+      <div class="row g-3 mb-3" id="rvKpis"></div>
+      <div class="rv-chart" id="rvChart" role="img" aria-label="Revenue chart"></div>
+      <h3 class="h6 mt-4 mb-2">Best-selling courses in this period</h3>
+      <div class="table-responsive">
+        <table class="table admin-table align-middle mb-0">
+          <thead><tr><th>Course</th><th class="text-end">Sales</th><th class="text-end">Revenue</th><th>Share</th></tr></thead>
+          <tbody id="rvTop"></tbody>
+        </table>
+      </div>
+      <p class="small text-secondary mt-3 mb-0">Revenue counts paid enrollments in public courses. Free courses, admin enrollments and personal courses are not included.</p>
+    </section>
+
     <!-- Logs (one pane reused by the four log tabs) -->
     <section id="pane-logs" class="glass p-3 p-md-4 d-none">
       <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -170,6 +292,8 @@
         </table>
       </div>
     </section>
+      </div><!-- /admin-main -->
+    </div><!-- /admin-layout -->
   </main>
 
   <!-- Add / edit course -->
@@ -216,7 +340,7 @@
               </select>
             </div>
             <div class="col-12 d-none" id="rejectBox">
-              <label class="form-label">Reject reason</label>
+              <label class="form-label">Reject reason <small class="text-secondary">(the course owner receives it as a notification)</small></label>
               <input name="rejectReason" class="form-control" maxlength="500">
             </div>
             <div class="col-12">
@@ -272,9 +396,9 @@
         <div class="modal-body">
           <div id="curBody"></div>
           <hr>
-          <form id="secForm" class="d-flex gap-2 mb-3">
-            <input name="title" class="form-control" placeholder="New section title" required>
-            <button class="btn btn-outline-light text-nowrap"><i class="bi bi-plus-lg"></i> Add section</button>
+          <form id="secForm" class="d-flex flex-wrap gap-2 mb-3">
+            <input name="title" class="form-control flex-grow-1" style="flex-basis:12rem;min-width:0" placeholder="New section title" required>
+            <button class="btn btn-outline-light text-nowrap flex-shrink-0 px-3"><i class="bi bi-plus-lg me-1"></i> Add section</button>
           </form>
           <form id="lesForm" class="row g-2">
             <div class="col-md-4">
@@ -291,7 +415,7 @@
               </select>
             </div>
             <div class="col-md-9">
-              <input name="contentUrl" class="form-control" placeholder="Video / file link (https://...)">
+              <input name="contentUrl" class="form-control" placeholder="Video link (YouTube, Vimeo, .mp4) or file link">
               <textarea name="text" rows="3" class="form-control d-none" placeholder="Lesson text"></textarea>
             </div>
             <div class="col-md-3">
@@ -328,39 +452,72 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script th:inline="javascript">
-    localStorage.setItem('skilltrail-mode', 'live');
-    const adminUser = {
-      userId: [[${currentUser.id}]],
-      fullName: [[${currentUser.fullName}]],
-      avatar: [[${currentUser.avatar}]],
-      role: 'ADMIN'
-    };
-    localStorage.setItem('user', JSON.stringify(adminUser));
-    sessionStorage.setItem('user', JSON.stringify(adminUser));
-    localStorage.removeItem('token');
-    sessionStorage.removeItem('token');
-  </script>
-  <script src="/js/common.js"></script>
-  <script th:inline="none">
+  <script src="js/common.js"></script>
+  <script>
     if (guard('ADMIN')) (async () => {
       let courses = [], cats = [], staff = [], editing = null, curId = null, tab = 'courses', logRows = [];
 
       /* ---------- log definitions: row() returns plain strings (also used for CSV); badge = index of the action column ---------- */
-      const BADGE = { REGISTERED: 'primary', LOGIN: 'success', LOGIN_FAILED: 'danger', LOGIN_BLOCKED: 'warning text-dark', PASSWORD_CHANGED: 'info text-dark', ROLE_CHANGED: 'info text-dark', LOCKED: 'danger', UNLOCKED: 'success', ENROLLED: 'success', UNENROLLED: 'secondary', COMPLETED: 'success', PAID: 'success' };
+      const BADGE = { REGISTERED: 'primary', LOGIN: 'success', LOGIN_FAILED: 'danger', LOGIN_BLOCKED: 'warning text-dark', PASSWORD_CHANGED: 'info text-dark', ROLE_CHANGED: 'info text-dark', LOCKED: 'danger', UNLOCKED: 'success', BANNED: 'danger', UNBANNED: 'success', ENROLLED: 'success', UNENROLLED: 'secondary', COMPLETED: 'success', PAID: 'success', SUCCESS: 'success', FAILED: 'danger', SENT: 'success', 'NOT SENT': 'danger', ANSWERED: 'success' };
+      const device = ua => { // "Chrome on Windows" from a User-Agent string
+        if (!ua) return '';
+        const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+        const o = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'unknown OS';
+        return b + ' on ' + o;
+      };
+      const vnd = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n || 0); // money() prints "Free" for 0, which is wrong for revenue
+      const vndShort = n => { n = n || 0; const f = (v, u) => (Math.round(v * 10) / 10).toLocaleString('en-US') + u + ' ₫'; return n >= 1e9 ? f(n / 1e9, 'B') : n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e3 ? f(n / 1e3, 'k') : vnd(n); }; // "48.3M ₫": the top stat row is narrow
       const LOGS = {
-        account: { title: 'Account logs', head: ['Time', 'Action', 'User', 'Email', 'Detail', 'By'], badge: 1, row: l => [fmt(l.createdAt), l.action, l.userName, l.email, l.detail, l.actor] },
+        // Account events (register, password, ban...) and the login history (IP, location, device) in ONE list, newest first.
+        // The server records every login twice (activity log + login history), so the two are joined: a LOGIN event picks up the
+        // IP / location / device of the login-history row for the same email within a minute; unmatched history rows are added as their own events.
+        account: {
+          title: 'Account & login logs', head: ['Time', 'Action', 'User', 'Email', 'IP address', 'Location', 'Device', 'Detail', 'By'], badge: 1,
+          load: async () => {
+            const [acc, hist] = await Promise.all([api('/admin/logs/account'), api('/admin/tracking/logins').catch(() => [])]); // login history failing must not hide the account log
+            const ms = x => new Date(x).getTime(), STATUS = { LOGIN: 'SUCCESS', LOGIN_FAILED: 'FAILED', LOGIN_BLOCKED: 'BLOCKED' }, ACTION = { SUCCESS: 'LOGIN', FAILED: 'LOGIN_FAILED', BLOCKED: 'LOGIN_BLOCKED' };
+            const hs = hist.map(h => ({ ...h, _t: ms(h.createdAt), _used: false })), out = [];
+            for (const a of acc) {
+              const row = { createdAt: a.createdAt, action: a.action, userName: a.userName, email: a.email, detail: a.detail, actor: a.actor };
+              if (STATUS[a.action]) {
+                const ta = ms(a.createdAt), em = (a.email || '').toLowerCase();
+                let best = null;
+                for (const h of hs) if (!h._used && h.status === STATUS[a.action] && (h.email || '').toLowerCase() === em && Math.abs(h._t - ta) < 60000 && (!best || Math.abs(h._t - ta) < Math.abs(best._t - ta))) best = h;
+                if (best) { best._used = true; row.ip = best.ip; row.location = best.location; row.device = device(best.userAgent); }
+              }
+              out.push(row);
+            }
+            for (const h of hs) if (!h._used) out.push({ createdAt: h.createdAt, action: ACTION[h.status] || h.status, userName: h.userName, email: h.email, ip: h.ip, location: h.location, device: device(h.userAgent), detail: h.method === 'GOOGLE' ? 'Google sign-in' : 'Email and password' });
+            return out.sort((x, y) => ms(y.createdAt) - ms(x.createdAt));
+          },
+          row: l => [fmt(l.createdAt), { LOCKED: 'BANNED', UNLOCKED: 'UNBANNED' }[l.action] || l.action, l.userName, l.email, l.ip, l.location, l.device, l.detail, l.actor]
+        },
         payment: { title: 'Payment logs', head: ['Time', 'User', 'Email', 'Course', 'Amount', 'Method'], badge: -1, row: l => [fmt(l.createdAt), l.userName, l.email, l.courseTitle, money(l.amount), l.method] },
         enrollment: { title: 'Enrollment logs', head: ['Time', 'Action', 'User', 'Email', 'Course'], badge: 1, row: l => [fmt(l.createdAt), l.action, l.userName, l.email, l.courseTitle] },
+        // Week 5: tracking, feedback and chatbot. `path` = API endpoint (default is /admin/logs/<tab>)
+        pages: { title: 'Pages and sites visited', path: '/admin/tracking/pages', head: ['Time', 'User', 'Email', 'Page', 'Title', 'Location', 'IP address'], badge: -1, row: l => [fmt(l.createdAt), l.userName || 'Guest', l.email, l.url, l.title, l.location, l.ip] },
+        feedback: { title: 'User feedback', path: '/admin/feedback', head: ['Time', 'Name', 'Email', 'Message', 'Thank-you email'], badge: 4, row: l => [fmt(l.createdAt), l.name, l.email, l.message, l.emailSent ? 'SENT' : 'NOT SENT'] },
+        chat: { title: 'Chatbot questions', path: '/admin/chat-logs', head: ['Time', 'User', 'Question', 'Result', 'Answer', 'Model'], badge: 3, row: l => [fmt(l.createdAt), l.userName || 'Guest', l.question, l.blocked ? 'BLOCKED' : 'ANSWERED', l.answer, l.provider + ' / ' + l.model] },
+        // Sharing sessions: who booked which slot. /api/sessions gives admins the attendee list of every slot; flatten it into one row per booking, newest first.
+        bookings: {
+          title: 'Session bookings', head: ['Booked at', 'Session', 'Topic', 'Venue', 'Session time', 'Student', 'Email'], badge: -1,
+          load: async () => {
+            const d = await api('/sessions'), out = [];
+            d.events.forEach(e => e.slots.forEach(s => (s.attendees || []).forEach(a => out.push({ bookedAt: a.bookedAt, session: e.title, topic: e.topic, venue: s.venue, startsAt: s.startsAt, name: a.name, email: a.email }))));
+            return out.sort((x, y) => String(y.bookedAt).localeCompare(String(x.bookedAt)));
+          },
+          row: l => [fmt(l.bookedAt), l.session, l.topic, l.venue, fmt(l.startsAt), l.name, l.email]
+        },
         completion: { title: 'Completion logs', head: ['Time', 'User', 'Email', 'Course', 'Result'], badge: -1, row: l => [fmt(l.createdAt), l.userName, l.email, l.courseTitle, l.detail || 'Completed'] }
       };
 
       /* ---------- stats ---------- */
       async function loadStats() {
         const s = await api('/admin/stats');
-        const items = [['Users', s.users, 'people'], ['Courses', s.courses, 'journal-richtext'], ['Published', s.published, 'broadcast'], ['Pending', s.pending, 'hourglass-split'], ['Enrollments', s.enrollments, 'person-plus'], ['Reviews', s.reviews, 'star'], ['Open tickets', s.openTickets, 'life-preserver']];
+        const items = [ ['Users', s.users, 'people'], ['Courses', s.courses, 'journal-richtext'], ['Published', s.published, 'broadcast'], ['Pending', s.pending, 'hourglass-split'], ['Enrollments', s.enrollments, 'person-plus'], ['Reviews', s.reviews, 'star'], ['Revenue', vndShort(s.revenue), 'cash-stack'], ['Open tickets', s.openTickets, 'life-preserver']];
+        const pb = $('#pendBadge'); pb.textContent = s.pending; pb.classList.toggle('d-none', !s.pending);
         const tb = $('#tkBadge'); tb.textContent = s.openTickets; tb.classList.toggle('d-none', !s.openTickets);
-        $('#stats').innerHTML = items.map(([k, v, i]) => `<div class="col-6 col-md-4 col-xl"><div class="admin-stat glass"><i class="bi bi-${i} text-secondary"></i><b>${v}</b><small>${k}</small></div></div>`).join('');
+        $('#stats').innerHTML = items.map(([k, v, i]) => `<div class="col-6 col-md-4 col-xl"><div class="admin-stat glass"${k === 'Revenue' ? ` title="${esc(vnd(s.revenue))}"` : ''}><i class="bi bi-${i} text-secondary"></i><b>${v}</b><small>${k}</small></div></div>`).join('');
       }
 
       /* ---------- courses ---------- */
@@ -369,13 +526,14 @@
         staff = staff.filter(u => u.role === 'ADMIN' || u.author); // who can be shown as a course's instructor: admins and course authors
         renderCourses();
       }
+      const studentMade = c => !staff.some(u => u.userId === c.instructor.userId); // a student asked to make their personal course public
       function renderCourses() {
         const q = $('#cSearch').value.trim().toLowerCase(), st = $('#cStatus').value;
         const list = courses.filter(c => (!st || c.status === st) && (!q || (c.title + ' ' + c.instructor.fullName).toLowerCase().includes(q)));
         $('#cCount').textContent = list.length + ' of ' + courses.length + ' courses';
         $('#cBody').innerHTML = list.length ? list.map(c => `<tr>
           <td>${imgTag(c, 'admin-thumb')}</td>
-          <td><a class="text-reset fw-semibold" href="/courses/${c.courseId}">${esc(c.title)}</a><div class="small text-secondary">${esc(c.level)} · ${c.lessonCount} lessons</div></td>
+          <td><a class="text-reset fw-semibold" href="course.html?id=${c.courseId}">${esc(c.title)}</a>${c.status === 'PENDING' && studentMade(c) ? ' <span class="badge bg-info text-dark">Student request</span>' : ''}<div class="small text-secondary">${esc(c.level)} · ${c.lessonCount} lessons</div></td>
           <td>${esc(c.category)}</td>
           <td>${esc(c.instructor.fullName)}</td>
           <td class="text-nowrap">${money(c.price)}</td>
@@ -398,7 +556,8 @@
         editing = c || null;
         $('#cmTitle').textContent = c ? 'Edit course' : 'Add course';
         form.categoryId.innerHTML = cats.map(k => `<option value="${k.categoryId}">${esc(k.name)}</option>`).join('');
-        form.instructorId.innerHTML = staff.map(u => `<option value="${u.userId}">${esc(u.fullName)} (${u.role === 'ADMIN' ? 'admin' : 'instructor'})</option>`).join('');
+        form.instructorId.innerHTML = staff.map(u => `<option value="${u.userId}">${esc(u.fullName)} (${u.role === 'ADMIN' ? 'admin' : 'instructor'})</option>`).join('')
+          + (c && studentMade(c) ? `<option value="${c.instructor.userId}">${esc(c.instructor.fullName)} (student)</option>` : '');
         form.title.value = c?.title || ''; form.categoryId.value = c?.categoryId ?? cats[0]?.categoryId; form.level.value = c?.level || 'Beginner'; form.price.value = c?.price ?? 0;
         form.instructorId.value = c?.instructor.userId ?? state.user.userId; form.status.value = status || c?.status || 'PUBLISHED';
         form.rejectReason.value = c?.rejectReason || ''; form.imageUrl.value = c?.imageUrl || ''; form.description.value = c?.description || '';
@@ -454,7 +613,8 @@
         e.preventDefault();
         try { await api('/courses/' + curId + '/sections', 'POST', { title: secForm.title.value }); secForm.reset(); await openCurriculum(); } catch (x) { toast(x.message || 'Action failed', 'danger'); }
       };
-      lesForm.type.onchange = () => { const t = lesForm.type.value === 'TEXT'; lesForm.text.classList.toggle('d-none', !t); lesForm.contentUrl.classList.toggle('d-none', t); };
+      const syncLesPicker = videoPicker(lesForm.contentUrl, lesForm.type);
+      lesForm.type.onchange = () => { const t = lesForm.type.value === 'TEXT'; lesForm.text.classList.toggle('d-none', !t); lesForm.contentUrl.classList.toggle('d-none', t); syncLesPicker(); };
       lesForm.onsubmit = async e => {
         e.preventDefault();
         if (!lesForm.sectionId.value) return toast('Add a section first', 'warning');
@@ -506,7 +666,7 @@
       /* ---------- logs ---------- */
       async function loadLogs() {
         const def = LOGS[tab];
-        try { logRows = (await api('/admin/logs/' + tab)).map(l => ({ cells: def.row(l).map(v => v ?? '') })); } catch (x) { logRows = []; toast(x.message || 'Could not load logs', 'danger'); }
+        try { logRows = (await (def.load ? def.load() : api(def.path || '/admin/logs/' + tab))).map(l => ({ cells: def.row(l).map(v => v ?? '') })); } catch (x) { logRows = []; toast(x.message || 'Could not load logs', 'danger'); }
         $('#lTitle').textContent = def.title;
         $('#lHead').innerHTML = '<tr>' + def.head.map(h => `<th>${h}</th>`).join('') + '</tr>';
         const acts = def.badge >= 0 ? [...new Set(logRows.map(r => r.cells[def.badge]))].sort() : [];
@@ -573,12 +733,115 @@
       $('#tkResolve').onclick = () => saveTicket('RESOLVED', false);
       $('#tkReopen').onclick = () => saveTicket('OPEN', false);
 
+      /* ---------- users ---------- */
+      let users = [];
+      const me = () => users.find(u => u.userId === state.user.userId), iAmOwner = () => !!me()?.owner;
+      async function loadUsers() {
+        try { users = (await api('/admin/users')).filter(u => !u.author); } catch (x) { users = []; toast(x.message || 'Could not load users', 'danger'); }
+        renderUsers();
+      }
+      function userActions(u) {
+        if (u.userId === state.user.userId) return '<span class="small text-secondary">You</span>';
+        if (u.owner) return '<span class="small text-secondary"><i class="bi bi-shield-lock-fill"></i> Protected</span>';
+        const admin = u.role === 'ADMIN', canTouchAdmin = iAmOwner();
+        const ban = admin && !canTouchAdmin ? '' : `<button class="btn btn-sm ${u.locked ? 'btn-outline-success' : 'btn-outline-danger'}" data-uact="${u.locked ? 'unban' : 'ban'}" data-id="${u.userId}"><i class="bi bi-${u.locked ? 'unlock' : 'slash-circle'}"></i> ${u.locked ? 'Unban' : 'Ban'}</button>`;
+        const role = admin ? (canTouchAdmin ? `<button class="btn btn-sm btn-outline-warning" data-uact="demote" data-id="${u.userId}"><i class="bi bi-person-dash"></i> Remove admin</button>` : '')
+          : (u.locked ? '' : `<button class="btn btn-sm btn-outline-info" data-uact="promote" data-id="${u.userId}"><i class="bi bi-person-up"></i> Make admin</button>`);
+        return ban + ' ' + role;
+      }
+      function renderUsers() {
+        const q = $('#uSearch').value.trim().toLowerCase(), f = $('#uFilter').value;
+        const list = users.filter(u => (!f || (f === 'BANNED' ? u.locked : u.role === f)) && (!q || (u.fullName + ' ' + u.email).toLowerCase().includes(q)));
+        $('#uCount').textContent = list.length + ' of ' + users.length + ' accounts';
+        $('#uBody').innerHTML = list.length ? list.map(u => `<tr>
+          <td><b>${esc(u.fullName)}</b>${u.userId === state.user.userId ? ' <span class="badge bg-secondary">you</span>' : ''}<div class="small text-secondary">${esc(u.email)}</div></td>
+          <td>${u.role === 'ADMIN' ? '<span class="badge bg-warning text-dark">Admin</span>' : '<span class="badge bg-secondary">Student</span>'}${u.owner ? ' <span class="badge bg-info text-dark" title="Cannot be demoted or banned">Original admin</span>' : ''}</td>
+          <td>${u.locked ? '<span class="badge bg-danger">Banned</span>' : '<span class="badge bg-success">Active</span>'}</td>
+          <td>${u.enrollments}</td>
+          <td class="text-nowrap">${u.createdAt ? fmt(u.createdAt) : '<span class="text-secondary">—</span>'}</td>
+          <td class="text-end text-nowrap">${userActions(u)}</td></tr>`).join('') : '<tr><td colspan="6" class="text-center text-secondary py-4">No accounts match.</td></tr>';
+      }
+      $('#uSearch').oninput = $('#uFilter').onchange = renderUsers;
+      $('#uRefresh').onclick = loadUsers;
+      $('#uBody').addEventListener('click', async e => {
+        const b = e.target.closest('[data-uact]'); if (!b) return;
+        const act = b.dataset.uact, u = users.find(x => x.userId === +b.dataset.id);
+        const text = {
+          ban: ['Ban ' + u.fullName + '? They are signed out right away and cannot log in until you unban them.', 'Ban account', 'Ban'],
+          unban: ['Unban ' + u.fullName + '? They can log in again.', 'Unban account', 'Unban'],
+          promote: ['Make ' + u.fullName + ' an admin? They get full access to the admin console.', 'Make admin', 'Make admin'],
+          demote: ['Remove admin rights from ' + u.fullName + '? They become a normal student.', 'Remove admin', 'Remove admin']
+        }[act];
+        if (!await confirmBox(text[0], { title: text[1], confirmText: text[2], danger: act === 'ban' || act === 'demote' })) return;
+        try {
+          if (act === 'ban' || act === 'unban') await api('/admin/users/' + u.userId + '/lock', 'PUT', { locked: act === 'ban' });
+          else await api('/admin/users/' + u.userId + '/role', 'PUT', { role: act === 'promote' ? 'ADMIN' : 'STUDENT' });
+          toast({ ban: 'Account banned', unban: 'Account unbanned', promote: u.fullName + ' is now an admin', demote: u.fullName + ' is now a student' }[act]);
+          await Promise.all([loadUsers(), loadStats()]);
+        } catch (x) { toast(x.message || 'Action failed', 'danger'); }
+      });
+
+      /* ---------- revenue ---------- */
+      let rvRange = '30d', rv = null;
+      const compact = v => v >= 1e9 ? +(v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? +(v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? +(v / 1e3).toFixed(1) + 'k' : String(v);
+      const niceStep = m => { const raw = m / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+      async function loadRevenue() {
+        try { rv = await api('/admin/revenue?range=' + rvRange); } catch (x) { rv = null; toast(x.message || 'Could not load revenue', 'danger'); $('#rvChart').innerHTML = '<div class="text-secondary py-5 text-center">Could not load revenue.</div>'; return; }
+        const up = rv.changePercent != null && rv.changePercent >= 0, cmp = rvRange === '12m' ? 'previous 12 months' : 'previous ' + (rvRange === '7d' ? '7' : '30') + ' days';
+        const change = rv.changePercent == null ? 'No earlier sales to compare'
+          : `<span class="${up ? 'rv-up' : 'rv-down'}">${up ? '▲' : '▼'} ${Math.abs(rv.changePercent)}%</span> vs ${cmp}`;
+        $('#rvSpan').textContent = rv.from + ' to ' + rv.to;
+        $('#rvKpis').innerHTML = [
+          ['Revenue', vnd(rv.total), 'cash-stack', change], ['Paid orders', rv.orders, 'receipt', ''], ['Average order', vnd(rv.average), 'basket', ''], ['All-time revenue', vnd(rv.allTime), 'piggy-bank', '']
+        ].map(([k, v, i, sub]) => `<div class="col-6 col-xl-3"><div class="admin-stat glass"><i class="bi bi-${i} text-secondary"></i><b>${v}</b><small>${k}${sub ? '<br>' + sub : ''}</small></div></div>`).join('');
+        const max = Math.max(...rv.topCourses.map(c => c.revenue), 0);
+        $('#rvTop').innerHTML = rv.topCourses.length ? rv.topCourses.map(c => `<tr><td><a href="course.html?id=${c.courseId}" class="text-reset">${esc(c.title)}</a></td><td class="text-end">${c.sales}</td><td class="text-end">${vnd(c.revenue)}</td><td><div class="rv-share"><i style="width:${max ? Math.max(4, Math.round(c.revenue / max * 100)) : 0}%"></i></div></td></tr>`).join('')
+          : '<tr><td colspan="4" class="text-center text-secondary py-3">No paid enrollments in this period.</td></tr>';
+        drawRevenue();
+      }
+      function drawRevenue() {
+        if (!rv) return;
+        const host = $('#rvChart'), W = Math.max(host.clientWidth, 320), H = W < 520 ? 260 : 320, m = { t: 16, r: 12, b: 38, l: 52 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+        const pts = rv.points, peak = Math.max(...pts.map(p => p.revenue), 0), step = peak > 0 ? niceStep(peak) : 250000, top = peak > 0 ? Math.ceil(peak / step) * step : step * 4;
+        const slot = iw / pts.length, bw = Math.min(46, Math.max(4, slot * .64)), y = v => m.t + ih - v / top * ih;
+        const every = Math.ceil(46 / slot), short = l => rv.granularity === 'month' ? l.replace(/ \d\d(\d\d)$/, " '$1") : l;
+        let g = '';
+        for (let v = 0; v <= top + 1; v += step) g += `<line class="rv-grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"></line><text class="rv-axis" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`;
+        pts.forEach((p, i) => {
+          const cx = m.l + slot * i + slot / 2, h = p.revenue / top * ih;
+          if (i % every === 0) g += `<text class="rv-axis" x="${cx}" y="${H - 14}" text-anchor="middle">${esc(short(p.label))}</text>`;
+          g += `<rect class="rv-slot" data-i="${i}" x="${cx - slot / 2}" y="${m.t}" width="${slot}" height="${ih}"></rect>`;
+          if (p.revenue > 0) g += `<rect class="rv-bar" data-i="${i}" x="${cx - bw / 2}" y="${y(p.revenue)}" width="${bw}" height="${h}" rx="${Math.min(6, bw / 2)}" fill="url(#rvGrad)" pointer-events="none"></rect>`;
+        });
+        host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="rvGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5fa2"></stop><stop offset="1" stop-color="#6d5dfc"></stop></linearGradient></defs>${g}</svg>`
+          + (peak > 0 ? '' : '<div class="rv-empty">No paid enrollments in this period yet.<br>Revenue appears here as soon as someone buys a course.</div>') + '<div class="rv-tip" id="rvTip"></div>';
+        const tip = $('#rvTip');
+        const show = (i, ev) => {
+          const p = pts[i], cx = m.l + slot * i + slot / 2; tip.innerHTML = `<span class="text-secondary">${esc(p.label)}</span><b>${vnd(p.revenue)}</b>${p.orders} ${p.orders === 1 ? 'order' : 'orders'}`;
+          tip.classList.add('show'); const tw = tip.offsetWidth, left = Math.min(Math.max(cx / W * host.clientWidth - tw / 2, 0), host.clientWidth - tw); tip.style.left = left + 'px'; tip.style.top = Math.max(0, y(p.revenue) / H * host.clientHeight - tip.offsetHeight - 10) + 'px';
+        };
+        host.querySelectorAll('.rv-slot').forEach(r => { r.onmouseenter = r.onclick = e => show(+r.dataset.i, e); r.onmouseleave = () => tip.classList.remove('show'); });
+      }
+      $('#rvRange').addEventListener('click', e => {
+        const b = e.target.closest('[data-range]'); if (!b) return;
+        rvRange = b.dataset.range; $$('#rvRange .btn').forEach(x => x.classList.toggle('active', x === b)); loadRevenue();
+      });
+      $('#rvRefresh').onclick = () => Promise.all([loadRevenue(), loadStats()]);
+      $('#rvCsv').onclick = () => {
+        if (!rv) return;
+        const head = ['Period', 'Revenue (VND)', 'Paid orders']; // do not open two square brackets in a row anywhere in a template: Thymeleaf reads that as its own inline expression
+        const text = '\ufeff' + [head, ...rv.points.map(p => [p.key, p.revenue, p.orders])].map(r => r.join(',')).join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = 'revenue-' + rvRange + '.csv'; a.click(); URL.revokeObjectURL(a.href);
+      };
+      let rvTimer; addEventListener('resize', () => { clearTimeout(rvTimer); rvTimer = setTimeout(() => { if (tab === 'revenue') drawRevenue(); }, 120); });
+
       /* ---------- tabs ---------- */
       $('#tabs').addEventListener('click', e => {
         const b = e.target.closest('[data-tab]'); if (!b) return;
         tab = b.dataset.tab; $$('#tabs .nav-link').forEach(x => x.classList.toggle('active', x === b));
-        $('#pane-courses').classList.toggle('d-none', tab !== 'courses'); $('#pane-support').classList.toggle('d-none', tab !== 'support'); $('#pane-logs').classList.toggle('d-none', tab === 'courses' || tab === 'support');
-        if (tab === 'courses') loadCourses(); else if (tab === 'support') loadTickets(); else loadLogs();
+        $('#pane-courses').classList.toggle('d-none', tab !== 'courses'); $('#pane-support').classList.toggle('d-none', tab !== 'support'); $('#pane-users').classList.toggle('d-none', tab !== 'users'); $('#pane-revenue').classList.toggle('d-none', tab !== 'revenue');
+        $('#pane-logs').classList.toggle('d-none', ['courses', 'support', 'users', 'revenue'].includes(tab));
+        if (tab === 'courses') loadCourses(); else if (tab === 'support') loadTickets(); else if (tab === 'users') loadUsers(); else if (tab === 'revenue') loadRevenue(); else loadLogs();
       });
 
       try { await Promise.all([loadStats(), loadCourses()]); } catch (x) { toast(x.message || 'Could not load the admin data', 'danger'); }

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <title>SkillTrail - Congratulations</title>
+</head>
+
+<body>
+  <main class="flex-grow-1 container py-5" id="page">
+    <div class="text-center p-5">
+      <div class="spinner-border"></div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/review-prompt.js"></script>
+  <script>
+    if (guard()) (async () => {
+      const id = +new URLSearchParams(location.search).get('id');
+      try {
+        const [mine, courses] = await Promise.all([api('/enrollments/me'), api('/courses')]);
+        const e = mine.find(x => Number(x.courseId) === id);
+        if (!e || !isDone(e)) { flash('Finish every lesson and pass every quiz to earn your certificate', 'info'); return location.href = id ? 'course.html?id=' + id : 'profile.html'; }
+        e.studentName = e.studentName || state.user.fullName || 'Learner'; e.passedQuizzes = e.passedQuizzes ?? 0; e.totalQuizzes = e.totalQuizzes ?? 0;
+        const sug = suggestNext(courses, mine, 3);
+        $('#page').innerHTML = `
+      <div class="text-center mb-5">
+        <div class="trophy"><i class="bi bi-trophy-fill"></i></div>
+        <h1 class="display-5 fw-bold">Congratulations, ${esc(e.studentName.split(' ')[0])}! 🎉</h1>
+        <p class="lead text-secondary mb-0">You completed <b class="text-reset">${esc(e.title)}</b> (${e.completedLessons}/${e.totalLessons} lessons, ${e.passedQuizzes}/${e.totalQuizzes} quizzes passed). Your certificate has been added to <b class="text-reset">My Learning</b>.</p>
+      </div>
+      <div class="mx-auto mb-4" style="max-width:1100px">${certificateHtml(e)}</div>
+      <div class="d-flex flex-wrap justify-content-center gap-2 mb-5">
+        <button class="btn btn-primary" id="download"><i class="bi bi-download"></i> Download PDF</button>
+        <button class="btn btn-primary" id="print"><i class="bi bi-printer"></i> Print</button>
+        <button class="btn btn-primary" id="copy"><i class="bi bi-clipboard"></i> Copy</button>
+        <a class="btn btn-outline-light" href="my-courses.html"><i class="bi bi-journal-bookmark"></i> Go to My Learning</a>
+        <a class="btn btn-outline-light" href="course.html?id=${e.courseId}"><i class="bi bi-arrow-left"></i> Back to course</a>
+      </div>
+      <div class="glass p-4 text-center mx-auto mb-5" id="reviewCard" style="max-width:640px"></div>
+      ${sug.length ? `<div class="section-title"><small>Keep going</small><h2>Your next course</h2></div><div class="row g-4">${sug.map(x => sugCard(x.c, x.why)).join('')}</div>` : '<p class="text-center text-secondary">You have enrolled in every course on SkillTrail. Amazing!</p>'}`;
+        $('#download').onclick = () => downloadCertificate(e);
+        $('#print').onclick = () => printCertificate(e);
+        $('#copy').onclick = () => copyCertificate(e);
+        api('/achievements').then(a => { if (a.newlyEarned && a.newlyEarned.length) toast('New badge unlocked: ' + a.newlyEarned.join(', ')); }).catch(() => { }); // finishing a course often unlocks one
+        confetti();
+
+        /* ---- review prompt: shown after the certificate. The learner can rate now, or choose "Maybe later" and come back to the card below ---- */
+        const laterKey = 'st-review-later:' + state.user.userId + ':' + e.courseId, card = $('#reviewCard');
+        const flag = (set) => { try { return set ? localStorage.setItem(laterKey, '1') : localStorage.getItem(laterKey); } catch (_) { return null; } };
+        let myReview = null;
+        try { myReview = (await api('/courses/' + e.courseId + '/reviews')).find(r => r.userId === state.user.userId) || null; } catch (_) { /* no review list: the card still offers the dialog */ }
+        const paintCard = () => {
+          card.innerHTML = myReview
+            ? '<div class="text-warning fs-3 mb-1" aria-label="' + myReview.rating + ' out of 5 stars">' + stars(myReview.rating) + '</div><h5 class="mb-1">Thanks for rating this course!</h5><p class="text-secondary small mb-0">You can change your review any time on <a href="course.html?id=' + e.courseId + '#reviews">the course page</a>.</p>'
+            : '<div class="text-warning fs-3 mb-1">☆☆☆☆☆</div><h5 class="mb-1">Enjoyed the course? Rate it</h5><p class="text-secondary small mb-3">It takes about ten seconds and helps other learners choose. You can also do it later from the course page.</p><button class="btn btn-primary" id="rateNow"><i class="bi bi-star-fill"></i> Rate this course</button>';
+          const b = $('#rateNow'); if (b) b.onclick = ask;
+        };
+        async function ask() {
+          const r = await ReviewPrompt.open({ courseId: e.courseId, title: e.title });
+          if (r.status === 'submitted') { myReview = r.review; paintCard(); toast('Thanks for your review!'); }
+          else { flag(true); toast('No problem. You can review any time from this page or the course page.', 'info'); }
+        }
+        paintCard();
+        if (!myReview && !flag()) setTimeout(ask, 3500); // after the learner has had a moment with the certificate
+      } catch (x) { $('#page').innerHTML = '<p class="text-center p-5 mb-0">' + esc(x.message || 'Something went wrong') + '</p>'; }
+    })();
+  </script>
+</body>
+
+</html>

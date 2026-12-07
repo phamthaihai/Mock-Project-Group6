@@ -1,0 +1,361 @@
+/* ===== Skills: assessments, badges and roadmap (skills.html, skill-quiz.html) =====
+   New file. It only adds .sk-* classes; nothing here changes how existing pages look. */
+
+:root {
+    --sk-soft: rgba(255, 255, 255, .06);
+    --sk-line: rgba(255, 255, 255, .14);
+    --sk-muted: #9aa4d6;
+    --bronze: #cd7f32;
+    --silver: #b8c2cc;
+    --gold: #f5b301;
+}
+
+html[data-bs-theme="light"] {
+    --sk-soft: rgba(26, 31, 61, .05);
+    --sk-line: rgba(26, 31, 61, .16);
+    --sk-muted: #5b6190;
+}
+
+/* ---------- medals ---------- */
+.sk-medal {
+    --m1: #4b5278;
+    --m2: #6b739c;
+    flex: none;
+    width: var(--s, 52px);
+    height: var(--s, 52px);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: calc(var(--s, 52px) * .46);
+    color: #fff;
+    background: linear-gradient(135deg, var(--m1), var(--m2));
+    box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .22), 0 6px 16px rgba(0, 0, 0, .25);
+}
+
+.sk-medal.BRONZE { --m1: #a8651f; --m2: #e0a060; }
+.sk-medal.SILVER { --m1: #8b97a6; --m2: #dfe5ec; color: #263041; }
+.sk-medal.GOLD { --m1: #d99a00; --m2: #ffe08a; color: #4a3500; }
+
+.sk-medal.locked {
+    background: transparent;
+    color: var(--sk-muted);
+    box-shadow: inset 0 0 0 2px var(--sk-line);
+    border: 2px dashed var(--sk-line);
+    box-shadow: none;
+}
+
+.sk-medal.pop { animation: skPop .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+
+@keyframes skPop {
+    0% { transform: scale(.2) rotate(-25deg); opacity: 0; }
+    100% { transform: none; opacity: 1; }
+}
+
+.sk-tier-name.BRONZE { color: #e0a060; }
+.sk-tier-name.SILVER { color: #c4ceda; }
+.sk-tier-name.GOLD { color: #ffd34d; }
+html[data-bs-theme="light"] .sk-tier-name.BRONZE { color: #9a5a17; }
+html[data-bs-theme="light"] .sk-tier-name.SILVER { color: #5d6b7c; }
+html[data-bs-theme="light"] .sk-tier-name.GOLD { color: #a87500; }
+
+/* ---------- top of skills.html ---------- */
+.sk-tile {
+    height: 100%;
+    padding: .9rem 1rem;
+    text-align: center;
+}
+
+.sk-tile b {
+    display: block;
+    font-size: 1.6rem;
+    line-height: 1.1;
+}
+
+.sk-tile small { color: var(--sk-muted); }
+
+.sk-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .9rem;
+    padding: 1rem 1.2rem;
+    border-radius: 16px;
+    border: 1px solid rgba(109, 93, 252, .55);
+    background: linear-gradient(135deg, rgba(109, 93, 252, .22), rgba(255, 95, 162, .14));
+}
+
+.sk-next .ico {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 1.3rem;
+    background: var(--grad);
+}
+
+.sk-shelf {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .8rem 1.4rem;
+}
+
+.sk-shelf button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .35rem;
+    width: 96px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: center;
+    font-size: .78rem;
+    line-height: 1.2;
+}
+
+.sk-shelf button:hover .sk-medal { transform: translateY(-3px); }
+.sk-shelf .sk-medal { transition: transform .15s; }
+
+/* ---------- skill picker cards ---------- */
+.sk-card {
+    width: 100%;
+    height: 100%;
+    padding: 1rem;
+    display: block;
+    text-align: left;
+    color: inherit;
+    border: 1px solid var(--sk-line);
+    border-radius: 16px;
+    background: var(--sk-soft);
+    transition: .15s;
+}
+
+.sk-card:hover { transform: translateY(-2px); border-color: var(--c, var(--brand1)); }
+
+.sk-card.on {
+    border-color: var(--c, var(--brand1));
+    box-shadow: 0 0 0 2px var(--c, var(--brand1)), 0 10px 28px rgba(0, 0, 0, .2);
+}
+
+.sk-ico {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 1.3rem;
+    color: #fff;
+    background: var(--c, var(--brand1));
+}
+
+.sk-chip {
+    display: inline-block;
+    padding: .1rem .6rem;
+    border-radius: 50rem;
+    font-size: .72rem;
+    background: var(--sk-soft);
+    border: 1px solid var(--sk-line);
+    color: var(--sk-muted);
+}
+
+.sk-bar {
+    height: 8px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--sk-line);
+}
+
+.sk-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--c, var(--brand1)), var(--brand2));
+    transition: width .6s ease;
+}
+
+.sk-bar.done > i { background: linear-gradient(90deg, #22c55e, #86efac); }
+
+/* ---------- roadmap panel ---------- */
+.sk-ring {
+    --p: 0;
+    --c: var(--brand1);
+    flex: none;
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--sk-line) 0);
+}
+
+.sk-ring > div {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    line-height: 1.1;
+    font-weight: 700;
+    background: var(--bs-body-bg, #0b1020);
+}
+
+.sk-ring small { display: block; font-size: .6rem; font-weight: 400; color: var(--sk-muted); }
+
+.sk-line {
+    position: relative;
+    margin: 0;
+    padding: 0 0 0 2.6rem;
+    list-style: none;
+}
+
+.sk-line::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(to bottom, var(--sk-line) 0 7px, transparent 7px 13px);
+}
+
+.sk-step { position: relative; padding-bottom: 1.4rem; }
+.sk-step:last-child { padding-bottom: 0; }
+
+.sk-dot {
+    position: absolute;
+    left: -2.6rem;
+    top: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: .95rem;
+    color: var(--sk-muted);
+    background: var(--bs-body-bg, #0b1020);
+    border: 2px solid var(--sk-line);
+}
+
+.sk-step.done .sk-dot { background: #22c55e; border-color: #22c55e; color: #fff; }
+.sk-step.active .sk-dot { background: var(--c, var(--brand1)); border-color: var(--c, var(--brand1)); color: #fff; box-shadow: 0 0 0 5px rgba(109, 93, 252, .22); }
+
+.sk-box {
+    padding: 1rem 1.1rem;
+    border-radius: 14px;
+    border: 1px solid var(--sk-line);
+    background: var(--sk-soft);
+}
+
+.sk-step.done .sk-box { border-color: rgba(34, 197, 94, .5); }
+.sk-step.active .sk-box { border-color: var(--c, var(--brand1)); }
+.sk-step.dim .sk-box { opacity: .72; }
+
+.sk-course {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .6rem 0;
+    border-top: 1px solid var(--sk-line);
+}
+
+.sk-course:first-of-type { border-top: 0; }
+
+.sk-thumb {
+    flex: none;
+    width: 76px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 9px;
+    background: var(--sk-line);
+}
+
+.sk-course .body { flex: 1 1 auto; min-width: 0; }
+.sk-course .title { display: block; font-weight: 600; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-course .title:hover { color: var(--brand2); }
+
+@media (max-width: 575px) {
+    .sk-course { flex-wrap: wrap; }
+    .sk-course .go { width: 100%; }
+    .sk-thumb { width: 60px; height: 42px; }
+}
+
+/* score scale: where your best score sits against Bronze, Silver and Gold */
+.sk-scale {
+    position: relative;
+    height: 10px;
+    margin: 1.8rem .4rem 1.9rem;
+    border-radius: 10px;
+    background: var(--sk-line);
+}
+
+.sk-scale .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 10px; background: linear-gradient(90deg, #6d5dfc, #ff5fa2); }
+
+.sk-scale .mark {
+    position: absolute;
+    top: -5px;
+    width: 2px;
+    height: 20px;
+    background: var(--sk-muted);
+    transform: translateX(-1px);
+}
+
+.sk-scale .mark span {
+    position: absolute;
+    left: 50%;
+    top: 22px;
+    transform: translateX(-50%);
+    font-size: .68rem;
+    white-space: nowrap;
+    color: var(--sk-muted);
+}
+
+.sk-scale .you {
+    position: absolute;
+    top: -26px;
+    transform: translateX(-50%);
+    padding: 0 .45rem;
+    border-radius: 6px;
+    font-size: .7rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--brand1);
+}
+
+/* ---------- skill-quiz.html ---------- */
+.sk-qlevel {
+    display: inline-block;
+    padding: .1rem .6rem;
+    border-radius: 50rem;
+    font-size: .72rem;
+    font-weight: 600;
+    color: #fff;
+}
+
+.sk-qlevel.l1 { background: #16a34a; }
+.sk-qlevel.l2 { background: #d97706; }
+.sk-qlevel.l3 { background: #dc2626; }
+
+.sk-break { display: grid; grid-template-columns: 64px 1fr 46px; align-items: center; gap: .6rem; font-size: .85rem; }
+
+.sk-explain {
+    margin-top: .6rem;
+    padding: .6rem .8rem;
+    border-radius: 10px;
+    font-size: .85rem;
+    background: rgba(34, 211, 238, .1);
+    border-left: 3px solid var(--brand3);
+}
+
+.sk-hint { font-size: .78rem; color: var(--sk-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+    .sk-medal.pop { animation: none; }
+    .sk-bar > i { transition: none; }
+}
