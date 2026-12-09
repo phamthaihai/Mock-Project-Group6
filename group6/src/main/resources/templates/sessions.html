@@ -35,6 +35,21 @@
     </div>
   </div>
 
+  <div class="modal fade" id="ssDetail" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="ssDTitle"></h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="ssDBody"></div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-light me-auto" data-act="copy"><i class="bi bi-link-45deg"></i> Copy link</button>
+          <button class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/common.js"></script>
   <script>
@@ -48,8 +63,8 @@
       const role = () => state.user?.role || 'GUEST';
       const isAdmin = () => role() === 'ADMIN', isStudent = () => role() === 'STUDENT';
       let data = null, online = 0, live = false, busy = false, again = false, shellDone = false;
-      const openSlots = new Set(), flash = new Set(), feed = []; let filter = 'all', q = '';
-      const modal = new bootstrap.Modal('#ssModal');
+      const openSlots = new Set(), flash = new Set(), feed = []; let filter = 'all', q = '', topic = '', sortBy = '', fmt = '', detailId = null, hashDone = false;
+      const modal = new bootstrap.Modal('#ssModal'), dModal = new bootstrap.Modal('#ssDetail');
 
       /* ---------- formatting ---------- */
       const day = ts => new Date(ts).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -70,6 +85,35 @@
       }
       const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
       const findEvent = id => data.events.find(e => e.eventId === +id);
+      const nextSlot = ev => ev.slots.filter(s => !ended(s)).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0];
+      const openSeats = ev => ev.slots.filter(s => !ended(s)).reduce((t, s) => t + s.left, 0);
+      const formatOf = ev => { const n = ev.slots.filter(s => isOnline(s.venue)).length; return !ev.slots.length ? '' : n === ev.slots.length ? 'Online' : n === 0 ? 'In person' : 'Online & in person'; };
+      /* Cover art: original SVG illustrations generated per topic, so sessions have pictures with no image files to host. */
+      const THEMES = {
+        db:     { re: /\b(sql|database|databases|data|query|mysql|postgres\w*)\b/, c: ['#0ea5e9', '#6366f1'], art: '<ellipse cx="650" cy="62" rx="76" ry="22"/><path d="M574 62v76c0 12 34 22 76 22s76-10 76-22V62"/><path d="M574 100c0 12 34 22 76 22s76-10 76-22"/><path d="M574 138c0 12 34 22 76 22s76-10 76-22"/>' },
+        code:   { re: /\b(python|program\w*|code|coding|java\w*|script\w*|web|develop\w*|software|algorithm\w*)\b/, c: ['#6d5dfc', '#ff5fa2'], art: '<polyline points="600,64 548,110 600,156"/><polyline points="704,64 756,110 704,156"/><line x1="668" y1="52" x2="636" y2="168"/>' },
+        git:    { re: /\b(git|github|devops|version|ci|deploy\w*|agile|scrum|team\w*)\b/, c: ['#f97316', '#ef4444'], art: '<path d="M610 44v132M610 90c0 30 80 20 80 52"/><circle cx="610" cy="44" r="15"/><circle cx="610" cy="110" r="15"/><circle cx="610" cy="176" r="15"/><circle cx="690" cy="142" r="15"/><path d="M690 142c0-28 60-20 60-56"/><circle cx="750" cy="76" r="15"/>' },
+        design: { re: /\b(design\w*|ui|ux|art|creative|figma|graphic\w*|brand\w*)\b/, c: ['#ec4899', '#8b5cf6'], art: '<circle cx="610" cy="96" r="46"/><rect x="636" y="76" width="86" height="86" rx="14" transform="rotate(14 679 119)"/><path d="M700 40l50 86h-100z" transform="translate(10 -6)"/>' },
+        career: { re: /\b(career\w*|interview\w*|soft|speak\w*|present\w*|communicat\w*|lead\w*|job|jobs|cv|resume)\b/, c: ['#10b981', '#0ea5e9'], art: '<path d="M570 58h120a14 14 0 0 1 14 14v52a14 14 0 0 1-14 14h-70l-36 26v-26h-14a14 14 0 0 1-14-14V72a14 14 0 0 1 14-14z"/><path d="M730 100h26a14 14 0 0 1 14 14v40a14 14 0 0 1-14 14h-8v22l-28-22h-50a14 14 0 0 1-14-14"/><line x1="592" y1="86" x2="670" y2="86"/><line x1="592" y1="108" x2="650" y2="108"/>' },
+        cloud:  { re: /\b(cloud|docker|aws|azure|server\w*|network\w*|container\w*|kubernetes|linux|security)\b/, c: ['#06b6d4', '#3b82f6'], art: '<path d="M590 150a34 34 0 0 1-4-68 50 50 0 0 1 96-10 40 40 0 0 1 36 78z"/><path d="M660 128v-34M644 108l16-16 16 16"/>' }
+      };
+      const coverCache = new Map();
+      function cover(ev) {
+        const key = (ev.topic || '') + '|' + ev.title; if (coverCache.has(key)) return coverCache.get(key);
+        const text = key.toLowerCase(); let th = Object.values(THEMES).find(t => t.re.test(text)), c, art;
+        if (th) { c = th.c; art = th.art; } else {
+          let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 360;
+          c = ['hsl(' + h + ',70%,52%)', 'hsl(' + ((h + 50) % 360) + ',72%,48%)'];
+          art = '<path d="M650 40l16 56 56 14-56 14-16 56-16-56-56-14 56-14z"/><circle cx="740" cy="62" r="9"/><circle cx="590" cy="160" r="7"/>';
+        }
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 200" preserveAspectRatio="xMaxYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient></defs>'
+          + '<rect width="1400" height="200" fill="url(#g)"/><circle cx="150" cy="30" r="120" fill="#fff" opacity=".08"/><circle cx="700" cy="215" r="150" fill="#fff" opacity=".07"/><circle cx="1330" cy="10" r="90" fill="#000" opacity=".08"/>'
+          + '<g transform="translate(600 0) translate(650 110) scale(.74) translate(-650 -110)" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-opacity=".9" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">' + art + '</g></svg>';
+        const uri = 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29');
+        coverCache.set(key, uri); return uri;
+      }
+      const coverHtml = (ev, extra) => `<div class="ss-cover${extra || ''}" style="background-image:url('${cover(ev)}')" role="img" aria-label="${esc(ev.topic || ev.title)} illustration"></div>`;
+      const formatIcon = f => f === 'Online' ? 'camera-video' : f === 'In person' ? 'geo-alt-fill' : 'diagram-2';
 
       /* ---------- the page frame (built once) ---------- */
       function shell() {
@@ -85,7 +129,10 @@
           <div id="ssStats" class="ss-stats"></div>
           <div class="ss-bar-row"><div id="ssFilters" class="ss-filters" role="tablist"></div>
             <label class="ss-search"><i class="bi bi-search"></i><input id="ssSearch" type="search" placeholder="Search title, topic, host or venue" aria-label="Search sessions"></label>
+            <select id="ssSort" class="form-select form-select-sm ss-select" aria-label="Sort sessions"><option value="">Default order</option><option value="soon">Soonest first</option><option value="topic">Topic A–Z</option><option value="seats">Most seats open</option></select>
+            <select id="ssFmt" class="form-select form-select-sm ss-select" aria-label="Filter by format"><option value="">Any format</option><option value="online">Online</option><option value="offline">In person</option></select>
             <details class="ss-feedbox"><summary><i class="bi bi-activity"></i> Live activity</summary><ul id="ssFeed" class="ss-feed" aria-live="polite"></ul></details></div>
+          <div id="ssTopics" class="ss-topics" role="group" aria-label="Filter by topic"></div>
           <div id="ssList"></div>`;
         shellDone = true;
         renderLive();
@@ -106,6 +153,16 @@
         if (isStudent()) tabs.push({ k: 'mine', l: 'My bookings' });
         const sl = allSlots(), n = { all: sl.length, open: sl.filter(s => s.left > 0 && !ended(s)).length, mine: sl.filter(s => s.mine).length };
         el.innerHTML = tabs.map(({ k, l }) => `<button type="button" role="tab" aria-selected="${filter === k}" class="ss-tab${filter === k ? ' on' : ''}" data-filter="${k}">${l} <span class="ss-count">${n[k]}</span></button>`).join('');
+      }
+
+      function renderTopics() {
+        const el = $('#ssTopics'); if (!el) return;
+        const m = new Map();
+        data.events.forEach(e => { const t = (e.topic || '').trim(); if (t) { const k = t.toLowerCase(); m.set(k, { name: t, n: (m.get(k)?.n || 0) + 1 }); } });
+        if (topic && !m.has(topic)) topic = '';
+        el.style.display = m.size ? '' : 'none';
+        el.innerHTML = '<button type="button" class="chip' + (topic ? '' : ' active') + '" data-topic="">✨ All topics</button>'
+          + [...m.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, v]) => `<button type="button" class="chip${topic === k ? ' active' : ''}" data-topic="${esc(k)}">${esc(v.name)} <span class="ss-count">${v.n}</span></button>`).join('');
       }
 
       function renderLive() {
@@ -142,7 +199,7 @@
         const soon = over ? 'Ended' : startsIn(s.startsAt), online = isOnline(s.venue);
         return `<div class="ss-slot${s.mine ? ' mine' : ''}${s.left === 0 ? ' full' : ''}${over ? ' past' : ''}${flash.has(s.slotId) ? ' ss-flash' : ''}" data-slot="${s.slotId}">
           ${tile(s.startsAt)}
-          <div class="ss-info"><b class="ss-venue"><i class="bi bi-${online ? 'camera-video' : 'geo-alt-fill'}"></i> ${esc(s.venue)}</b>
+          <div class="ss-info"><b class="ss-venue"><i class="bi bi-${online ? 'camera-video' : 'geo-alt-fill'}"></i> ${esc(s.venue)}</b> <em class="ss-kind">${online ? 'Online' : 'In person'}</em>
             <small><i class="bi bi-clock"></i> ${esc(until(s.startsAt, 0))} – ${esc(until(s.startsAt, s.durationMin))} · ${s.durationMin} min</small>
             ${soon ? `<span class="ss-soon${over ? ' over' : ''}">${esc(soon)}</span>` : ''}</div>
           <div class="ss-seats"><div class="ss-bar ${level}"><i style="width:${pct}%"></i></div>
@@ -154,23 +211,57 @@
         const mine = ev.slots.find(s => s.slotId === ev.myBooking);
         const hit = !q || [ev.title, ev.topic, ev.host, ev.description, ...ev.slots.map(s => s.venue)].some(v => (v || '').toLowerCase().includes(q));
         if (!hit) return '';
-        const slots = ev.slots.filter(s => filter === 'open' ? s.left > 0 && !ended(s) : filter === 'mine' ? s.mine : true);
-        if (!slots.length && filter !== 'all') return '';
-        return `<section class="glass ss-event">
+        if (topic && (ev.topic || '').trim().toLowerCase() !== topic) return '';
+        const slots = ev.slots.filter(s => (filter === 'open' ? s.left > 0 && !ended(s) : filter === 'mine' ? s.mine : true) && (!fmt || (fmt === 'online') === isOnline(s.venue)));
+        if (!slots.length && (filter !== 'all' || fmt)) return '';
+        const f = formatOf(ev), nx = nextSlot(ev);
+        return `<section class="glass ss-event ss-click" data-ev="${ev.eventId}" title="Click for details">
+          ${coverHtml(ev)}
           <div class="ss-evhead"><div>
-            <div class="ss-meta">${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}<span><i class="bi bi-person-badge"></i> Hosted by ${esc(ev.host)}</span></div>
-            <h2>${esc(ev.title)}</h2>${ev.description ? `<p>${esc(ev.description)}</p>` : ''}</div>
-            ${isAdmin() ? `<div class="ss-tools"><button class="btn btn-sm btn-outline-info" data-act="roster" data-ev="${ev.eventId}"><i class="bi bi-people"></i> Attendees (${ev.slots.reduce((t, s) => t + s.booked, 0)})</button><button class="btn btn-sm btn-outline-light" data-act="addSlot" data-ev="${ev.eventId}"><i class="bi bi-plus-lg"></i> Add slot</button>
-              <button class="btn btn-sm btn-outline-danger" data-act="delEvent" data-ev="${ev.eventId}" title="Delete session"><i class="bi bi-trash"></i></button></div>` : ''}</div>
+            <div class="ss-meta">${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}<span><i class="bi bi-person-badge"></i> Hosted by ${esc(ev.host)}</span>${f ? `<span><i class="bi bi-${formatIcon(f)}"></i> ${esc(f)}</span>` : ''}${nx ? `<span><i class="bi bi-calendar-event"></i> Next: ${esc(day(nx.startsAt))}</span>` : ''}</div>
+            <h2><a href="#s${ev.eventId}" class="ss-titlelink" data-act="detail" data-ev="${ev.eventId}">${esc(ev.title)}</a></h2>${ev.description ? `<p>${esc(ev.description)}</p>` : ''}</div>
+            <div class="ss-tools">${isAdmin() ? `<button class="btn btn-sm btn-outline-info" data-act="roster" data-ev="${ev.eventId}"><i class="bi bi-people"></i> Attendees (${ev.slots.reduce((t, s) => t + s.booked, 0)})</button><button class="btn btn-sm btn-outline-light" data-act="addSlot" data-ev="${ev.eventId}"><i class="bi bi-plus-lg"></i> Add slot</button>
+              <button class="btn btn-sm btn-outline-danger" data-act="delEvent" data-ev="${ev.eventId}" title="Delete session"><i class="bi bi-trash"></i></button>` : ''}</div></div>
           ${mine && isStudent() ? `<div class="ss-mine"><i class="bi bi-check-circle-fill"></i><span>You are booked: <b>${esc(mine.venue)}</b>, ${esc(day(mine.startsAt))}</span><button class="btn btn-sm btn-outline-light ms-auto" data-act="ics" data-slot="${mine.slotId}"><i class="bi bi-calendar-plus"></i> Add to calendar</button></div>` : ''}
           <div class="ss-slots">${slots.map(s => slotHtml(ev, s)).join('') || '<p class="ss-empty">No slots yet.</p>'}</div></section>`;
       }
 
       function renderList() {
         const el = $('#ssList'); if (!el) return;
-        el.innerHTML = data.events.map(eventHtml).join('') || '<div class="glass ss-event ss-none"><i class="bi bi-calendar2-x"></i><p class="ss-empty">' + (filter === 'all' ? 'No sessions yet.' : 'Nothing matches your search or filter.') + (isAdmin() ? ' Use "New session" to create one.' : ' Check back soon.') + '</p></div>';
+        const evs = data.events.slice();
+        if (sortBy === 'soon') evs.sort((a, b) => (nextSlot(a) ? new Date(nextSlot(a).startsAt) : Infinity) - (nextSlot(b) ? new Date(nextSlot(b).startsAt) : Infinity));
+        else if (sortBy === 'topic') evs.sort((a, b) => (!a.topic - !b.topic) || (a.topic || '').toLowerCase().localeCompare((b.topic || '').toLowerCase()) || a.title.localeCompare(b.title));
+        else if (sortBy === 'seats') evs.sort((a, b) => openSeats(b) - openSeats(a));
+        el.innerHTML = evs.map(eventHtml).join('') || '<div class="glass ss-event ss-none"><i class="bi bi-calendar2-x"></i><p class="ss-empty">' + (filter === 'all' ? 'No sessions yet.' : 'Nothing matches your search or filter.') + (isAdmin() ? ' Use "New session" to create one.' : ' Check back soon.') + '</p></div>';
         flash.clear();
       }
+
+      /* ---------- the details popup (opened from a session title or its Details button) ---------- */
+      function detailHtml(ev) {
+        const up = ev.slots.filter(s => !ended(s)), nx = nextSlot(ev), f = formatOf(ev), mins = ev.slots.map(s => s.durationMin);
+        const lo = Math.min(...mins), hi = Math.max(...mins), dur = !mins.length ? 'Not set' : lo === hi ? lo + ' min' : lo + '–' + hi + ' min';
+        const fact = (icon, label, val) => `<div class="ss-fact"><i class="bi bi-${icon}"></i><div><small>${label}</small><b>${val}</b></div></div>`;
+        const places = [...new Set(ev.slots.map(s => s.venue))];
+        return `${coverHtml(ev, ' ss-cover-d')}<div class="ss-d-top">${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}${f ? `<span class="ss-chip ss-chip-alt"><i class="bi bi-${formatIcon(f)}"></i> ${esc(f)}</span>` : ''}</div>
+          ${ev.description ? `<p class="ss-d-desc">${esc(ev.description)}</p>` : ''}
+          <div class="ss-facts">
+            <div class="ss-fact"><span class="ss-av">${esc(initials(ev.host))}</span><div><small>Presenter</small><b>${esc(ev.host)}</b></div></div>
+            ${fact('tag', 'Topic', esc(ev.topic || 'General'))}
+            ${fact('calendar-event', 'Next time', nx ? esc(day(nx.startsAt)) : 'No upcoming slot')}
+            ${fact('hourglass-split', 'Length', esc(dur))}
+            ${fact('geo-alt', places.length === 1 ? 'Place' : 'Places', places.length ? esc(places.slice(0, 3).join(', ')) + (places.length > 3 ? ' +' + (places.length - 3) : '') : 'Not set')}
+            ${fact('ticket-perforated', 'Seats open', up.length ? seats(openSeats(ev)) + ' in ' + up.length + (up.length === 1 ? ' slot' : ' slots') : 'None')}
+          </div>
+          <h6 class="ss-d-h">Choose a time and place</h6>
+          <div class="ss-slots">${ev.slots.map(s => slotHtml(ev, s)).join('') || '<p class="ss-empty">No slots yet.</p>'}</div>`;
+      }
+      function renderDetail() {
+        if (detailId == null) return;
+        const ev = findEvent(detailId); if (!ev) { dModal.hide(); return; }
+        $('#ssDTitle').textContent = ev.title; $('#ssDBody').innerHTML = detailHtml(ev);
+      }
+      document.getElementById('ssDetail').addEventListener('hidden.bs.modal', () => { detailId = null; if (location.hash) history.replaceState(null, '', location.pathname + location.search); });
+      function openDetail(id) { detailId = +id; renderDetail(); if (detailId != null) { dModal.show(); history.replaceState(null, '', '#s' + detailId); } }
 
       /* ---------- what changed since the last load (for the highlight and the activity list) ---------- */
       function log(msg) { feed.unshift({ t: clock(), msg }); feed.length = Math.min(feed.length, 5); }
@@ -201,7 +292,8 @@
           if (data) diff(data, d);
           data = d;
           if (!shellDone) shell();
-          renderStats(); renderFilters(); renderFeed(); renderList();
+          renderStats(); renderFilters(); renderTopics(); renderFeed(); renderList(); renderDetail();
+          if (!hashDone) { hashDone = true; const m = /^#s(\d+)$/.exec(location.hash); if (m && findEvent(m[1])) openDetail(m[1]); } // sessions.html#s5 opens that session
         } catch (e) {
           if (!data) $('#page').innerHTML = '<div class="glass ss-event"><p class="ss-empty">Could not load the sessions: ' + esc(e.message || 'network error') + '</p></div>';
         } finally {
@@ -270,18 +362,34 @@
             ev.slots.forEach(s => s.attendees.forEach(a => rows.push([ev.title, s.venue, s.startsAt.replace('T', ' '), a.name, a.email, (a.bookedAt || '').replace('T', ' ')])));
             download(ev.title.replace(/\W+/g, '-').toLowerCase() + '-attendees.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv'); toast('Attendee list downloaded', 'info');
           }, 'Download CSV'); },
-        people: b => { const id = +b.dataset.slot; openSlots.has(id) ? openSlots.delete(id) : openSlots.add(id); renderList(); },
+        detail: b => openDetail(b.dataset.ev),
+        copy: async () => { const url = location.origin + location.pathname + '#s' + detailId;
+          try { await navigator.clipboard.writeText(url); toast('Link copied', 'info'); } catch (e) { toast(url, 'info'); } },
+        people: b => { const id = +b.dataset.slot; openSlots.has(id) ? openSlots.delete(id) : openSlots.add(id); renderList(); renderDetail(); },
         delSlot: async b => { if (!confirm('Delete this slot and all its bookings?')) return; await api('/sessions/slots/' + b.dataset.slot, 'DELETE'); toast('Slot deleted', 'info'); await load(); },
         delEvent: async b => { if (!confirm('Delete this whole session with all its slots and bookings?')) return; await api('/sessions/' + b.dataset.ev, 'DELETE'); toast('Session deleted', 'info'); await load(); },
         kick: async b => { if (!confirm('Remove this person from the slot?')) return; await api('/sessions/slots/' + b.dataset.slot + '/bookings/' + b.dataset.user, 'DELETE'); toast('Removed from the slot', 'info'); await load(); },
         book: async b => { await api('/sessions/slots/' + b.dataset.slot + '/book', 'POST'); toast('Seat booked'); await load(); },
         cancel: async b => { await api('/sessions/slots/' + b.dataset.slot + '/book', 'DELETE'); toast('Booking cancelled', 'info'); await load(); }
       };
-      document.addEventListener('input', ev => { if (ev.target.id === 'ssSearch') { q = ev.target.value.trim().toLowerCase(); renderList(); } });
+      document.addEventListener('input', ev => {
+        const id = ev.target.id;
+        if (id === 'ssSearch') { q = ev.target.value.trim().toLowerCase(); renderList(); }
+        else if (id === 'ssSort') { sortBy = ev.target.value; renderList(); }
+        else if (id === 'ssFmt') { fmt = ev.target.value; renderList(); renderDetail(); }
+      });
+      document.addEventListener('click', ev => { // clicking a session (anywhere except its buttons, links and lists) opens its details
+        const sec = ev.target.closest('#page .ss-event[data-ev]');
+        if (!sec || ev.target.closest('button, a, input, select, label, summary, .ss-people')) return;
+        if (String(window.getSelection ? window.getSelection() : '')) return; // the person is selecting text
+        openDetail(sec.dataset.ev);
+      });
+      document.addEventListener('click', ev => { const c = ev.target.closest('[data-topic]'); if (c) { topic = c.dataset.topic; renderTopics(); renderList(); } });
       document.addEventListener('click', ev => { const f = ev.target.closest('[data-filter]'); if (f) { filter = f.dataset.filter; renderFilters(); renderList(); } });
       setInterval(() => { if (!document.hidden && data) renderList(); }, 60000); // keeps "Starts in ..." fresh
       document.addEventListener('click', async ev => {
-        const b = ev.target.closest('#page [data-act]'); if (!b || !ACTIONS[b.dataset.act]) return;
+        const b = ev.target.closest('#page [data-act], #ssDetail [data-act]'); if (!b || !ACTIONS[b.dataset.act]) return;
+        if (b.tagName === 'A') ev.preventDefault();
         b.disabled = true;
         try { await ACTIONS[b.dataset.act](b); } catch (e) { toast(e.message || 'Something went wrong', 'danger'); await load(); } finally { b.disabled = false; }
       });
