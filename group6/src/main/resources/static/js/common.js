@@ -128,7 +128,7 @@ const money = n => n > 0 ? new Intl.NumberFormat('vi-VN', { style: 'currency', c
 const isoLocal = d => { const p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00`; };
 const stars = r => '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r));
 const catClass = c => 'c-' + String(c).replace(/[^A-Za-z]/g, '');
-const fallbackImg = c => 'https://picsum.photos/seed/' + encodeURIComponent(c.category + c.courseId) + '/1200/700';
+const fallbackImg = c => '/img/categories/' + encodeURIComponent(String(c.category || 'programming').toLowerCase()) + '.svg';
 // Last-resort artwork (inline, so it can never fail to load)
 const FALLBACK_SVG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 420'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='#24235d'/><stop offset='1' stop-color='#087e8b'/></linearGradient></defs><rect width='720' height='420' fill='url(#g)'/><g fill='none' stroke='#fff' stroke-opacity='.3' stroke-width='3'><path d='M0 70H720M0 140H720M0 210H720M0 280H720M0 350H720M80 0V420M160 0V420M240 0V420M320 0V420M400 0V420M480 0V420M560 0V420M640 0V420'/></g><g transform='translate(360 165)' fill='none' stroke='#fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'><path d='M-90 5 0-40 90 5 0 50Z'/><path d='M-58 30v48q58 34 116 0V30M90 5v78'/><circle cx='90' cy='98' r='8' fill='#fff' stroke='none'/></g><text x='360' y='330' text-anchor='middle' fill='#fff' font-family='Arial,sans-serif' font-size='26' font-weight='700'>SKILLTRAIL</text></svg>");
 // onerror handler: 1) course image -> 2) seeded stock photo -> 3) inline artwork

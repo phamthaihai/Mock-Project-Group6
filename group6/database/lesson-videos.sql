@@ -1,18 +1,10 @@
--- Real videos for the 53 VIDEO lessons of the 15 seeded courses (replaces the https://example.com/videos/... placeholders).
--- HOW TO USE: paste a YouTube link (watch / youtu.be / embed; 60 minutes or less, on the lesson's topic) between the empty quotes of a row,
--- optionally change the minutes, then run:   psql "<External Database URL>" -f lesson-videos.sql
--- Rows whose link is still '' are skipped, so the file is safe to run at any time and as often as you like.
--- A row only updates when LessonId AND Title both match, so it can never touch the wrong lesson.
--- The player (static/js/common.js videoEmbed) turns YouTube / Vimeo / Google Drive links into an embedded player.
--- Free-preview lessons (the first video of each course) are marked [preview]; fill those first.
-
 UPDATE Lessons l
 SET ContentUrl = v.url,
     Minutes = COALESCE(v.mins, l.Minutes)
 FROM (VALUES
 
   -- Course 1: Java Full-Stack Bootcamp
-  (1, 'OOP essentials', 'https://www.youtube.com/watch?v=tm_wa8LzlKM', NULL::int),  -- TO CONFIRM: Object Oriented Programming in 30 minutes (generic OOP, not Java-only). Java alt: RINpEJtltUM
+  (1, 'OOP essentials', 'https://www.youtube.com/watch?v=tm_wa8LzlKM', NULL::int),  
   (3, 'Exceptions and testing', 'https://www.youtube.com/watch?v=3tA6utuLmNE', NULL::int),  -- TO CONFIRM: Advanced Exception Handling in Java (length unconfirmed). Alt: E5KYgr8htEc
   (5, 'Validation and error handling', 'https://www.youtube.com/watch?v=UXaeTEql214', NULL::int),  -- TO CONFIRM: Spring Boot REST API Part 3: Validation & Error Handling (length unconfirmed). Alt: tNpVTYgKQkk
   (7, 'JPA with SQL Server', 'https://www.youtube.com/watch?v=MDyYiJ-KwLI', NULL::int),  -- TO CONFIRM: Spring Data Access: Spring Data JPA + JdbcTemplate, ~22 min (not SQL Server specific)

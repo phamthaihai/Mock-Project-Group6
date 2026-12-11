@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img">
+<defs>
+<linearGradient id="bg10" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08131f"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="gl10" cx=".78" cy=".15" r=".7"><stop offset="0" stop-color="#38bdf8" stop-opacity=".28"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></radialGradient>
+<filter id="sh10" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".35"/></filter>
+</defs>
+<rect width="1200" height="700" fill="url(#bg10)"/>
+<rect width="1200" height="700" fill="url(#gl10)"/>
+<g fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="2"><circle cx="1080" cy="120" r="260"/><circle cx="1080" cy="120" r="180"/><circle cx="90" cy="640" r="200"/></g>
+<g filter="url(#sh10)">
+<g transform="translate(300 350)" fill="none" stroke="#61dafb" stroke-width="12"><ellipse rx="190" ry="72" transform="rotate(0)"/><ellipse rx="190" ry="72" transform="rotate(60)"/><ellipse rx="190" ry="72" transform="rotate(120)"/></g><circle cx="300" cy="350" r="36" fill="#61dafb" fill-opacity="1"/><g>
+<rect x="600" y="110" width="520" height="280" rx="18" fill="#14172e"/>
+<path d="M600 128a18 18 0 0 1 18 -18h484a18 18 0 0 1 18 18v16h-520z" fill="#1d2142"/>
+<circle cx="626" cy="130" r="7" fill="#ff5f57"/><circle cx="650" cy="130" r="7" fill="#febc2e"/><circle cx="674" cy="130" r="7" fill="#28c840"/>
+<text x="860.0" y="135" text-anchor="middle" font-family="Be Vietnam Pro,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#8e94c4">App.jsx</text>
+</g><text x="630" y="190" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" xml:space="preserve"><tspan fill="#c792ea">function </tspan><tspan fill="#82aaff">Counter</tspan><tspan fill="#8e94c4">() {</tspan></text>
+<text x="630" y="226" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" xml:space="preserve"><tspan fill="#c792ea">  const </tspan><tspan fill="#fff">[n, setN] = </tspan><tspan fill="#82aaff">useState</tspan><tspan fill="#8e94c4">(0);</tspan></text>
+<text x="630" y="262" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" xml:space="preserve"><tspan fill="#c792ea">  return </tspan><tspan fill="#8e94c4">&lt;</tspan><tspan fill="#7fdbca">button </tspan><tspan fill="#ecc48d">onClick</tspan><tspan fill="#8e94c4">=</tspan><tspan fill="#fff">{...}</tspan><tspan fill="#8e94c4">&gt;</tspan></text>
+<text x="630" y="298" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" xml:space="preserve"><tspan fill="#fff">    {n}</tspan></text>
+<text x="630" y="334" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" xml:space="preserve"><tspan fill="#8e94c4">  &lt;/</tspan><tspan fill="#7fdbca">button</tspan><tspan fill="#8e94c4">&gt;;</tspan></text>
+<text x="630" y="370" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" xml:space="preserve"><tspan fill="#8e94c4">}</tspan></text><path d="M860 440v40M860 480h-120v30M860 480h120v30" stroke="#61dafb" stroke-width="4" fill="none"/><rect x="790" y="410" width="140" height="54" rx="14" fill="#0b1a2e" stroke="#61dafb" stroke-width="3"/><text x="860" y="445" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="22" font-weight="700" fill="#61dafb">&lt;App/&gt;</text><rect x="680" y="510" width="140" height="54" rx="14" fill="#0b1a2e" stroke="#61dafb" stroke-width="3"/><text x="750" y="545" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="22" font-weight="700" fill="#61dafb">&lt;Nav/&gt;</text><rect x="900" y="510" width="140" height="54" rx="14" fill="#0b1a2e" stroke="#61dafb" stroke-width="3"/><text x="970" y="545" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="22" font-weight="700" fill="#61dafb">&lt;List/&gt;</text><text x="300" y="600" text-anchor="middle" font-family="Be Vietnam Pro,Segoe UI,Helvetica,Arial,sans-serif" font-size="24" font-weight="700" fill="#bfeeff">Components · State · Hooks</text>
+</g>
+</svg>

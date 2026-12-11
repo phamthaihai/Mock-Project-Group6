@@ -27,17 +27,17 @@
                             <a href="courses.html" class="btn btn-ghost btn-lg-x"><i class="bi bi-grid me-1"></i> Browse courses</a>
                         </div>
                         <div class="trust" data-reveal style="--delay:320ms">
-                            <div class="avatars"><img src="https://i.pravatar.cc/80?img=47" alt=""><img src="https://i.pravatar.cc/80?img=12" alt=""><img src="https://i.pravatar.cc/80?img=32" alt=""><img src="https://i.pravatar.cc/80?img=68" alt=""></div>
+                            <div class="avatars"><img src="/img/avatars/avatar-1.svg" alt=""><img src="/img/avatars/avatar-2.svg" alt=""><img src="/img/avatars/avatar-3.svg" alt=""><img src="/img/avatars/avatar-4.svg" alt=""></div>
                             <div><div class="stars">★★★★★</div><small class="text-secondary" id="heroLearners">Join our community of learners</small></div>
                         </div>
                     </div>
                     <div class="col-lg-6">
                         <div class="hero-art" data-parallax="-0.05">
                             <i class="hero-shape dots"></i><i class="hero-shape ring"></i><i class="hero-shape tri"></i><i class="hero-shape sq"></i><i class="hero-shape star"></i>
-                            <div class="ph ph-1" style="background-image:url('https://picsum.photos/seed/learnhub-study/700/860')"></div>
-                            <div class="ph ph-2" style="background-image:url('https://picsum.photos/seed/learnhub-code/400/400')"></div>
-                            <div class="ph ph-3" style="background-image:url('https://picsum.photos/seed/learnhub-team/460/520')"></div>
-                            <div class="ph ph-4" style="background-image:url('https://picsum.photos/seed/skilltrail-design/360/360')"></div>
+                            <div class="ph ph-1" style="background-image:url('/img/site/hero-study.svg')"></div>
+                            <div class="ph ph-2" style="background-image:url('/img/site/hero-code.svg')"></div>
+                            <div class="ph ph-3" style="background-image:url('/img/site/hero-team.svg')"></div>
+                            <div class="ph ph-4" style="background-image:url('/img/site/hero-design.svg')"></div>
                             <div class="float-card fc-1"><span class="ic"><i class="bi bi-play-circle-fill"></i></span><div><b>Video lessons</b><small>learn anytime, anywhere</small></div></div>
                             <div class="float-card fc-2"><span class="ic" style="background:linear-gradient(135deg,#22d3ee,#6d5dfc)"><i class="bi bi-patch-check-fill"></i></span><div><b>Certificates</b><small>when you finish a course</small></div></div>
                             <div class="float-card fc-3"><span class="ic" style="background:linear-gradient(135deg,#f59e0b,#ff5fa2)"><i class="bi bi-graph-up-arrow"></i></span><div><b>Track progress</b><small>lessons and quizzes</small></div></div>
@@ -99,9 +99,9 @@
         <section class="container py-5">
             <div class="section-title" data-reveal><small>Community</small><h2>What learners say</h2></div>
             <div class="row g-4">
-                <div class="col-lg-4" data-reveal><div class="quote glass"><div class="stars mb-2">★★★★★</div><p>"The lessons are short and clear, and the quizzes made me actually remember things. I finished my first course in two weeks."</p><div class="who"><img src="https://i.pravatar.cc/96?img=5" alt=""><div><b>Linh Tran</b><br><small class="text-secondary">Web Development student</small></div></div></div></div>
-                <div class="col-lg-4" data-reveal style="--delay:120ms"><div class="quote glass"><div class="stars mb-2">★★★★★</div><p>"I like that I can pick up exactly where I stopped. The progress bar keeps me motivated to finish every section."</p><div class="who"><img src="https://i.pravatar.cc/96?img=15" alt=""><div><b>Minh Nguyen</b><br><small class="text-secondary">Data Analysis student</small></div></div></div></div>
-                <div class="col-lg-4" data-reveal style="--delay:240ms"><div class="quote glass"><div class="stars mb-2">★★★★★</div><p>"Great value. The instructors answer questions fast and the certificate helped me in my internship application."</p><div class="who"><img src="https://i.pravatar.cc/96?img=44" alt=""><div><b>Hana Le</b><br><small class="text-secondary">UI/UX Design student</small></div></div></div></div>
+                <div class="col-lg-4" data-reveal><div class="quote glass"><div class="stars mb-2">★★★★★</div><p>"The lessons are short and clear, and the quizzes made me actually remember things. I finished my first course in two weeks."</p><div class="who"><img src="/img/avatars/avatar-5.svg" alt=""><div><b>Linh Tran</b><br><small class="text-secondary">Web Development student</small></div></div></div></div>
+                <div class="col-lg-4" data-reveal style="--delay:120ms"><div class="quote glass"><div class="stars mb-2">★★★★★</div><p>"I like that I can pick up exactly where I stopped. The progress bar keeps me motivated to finish every section."</p><div class="who"><img src="/img/avatars/avatar-6.svg" alt=""><div><b>Minh Nguyen</b><br><small class="text-secondary">Data Analysis student</small></div></div></div></div>
+                <div class="col-lg-4" data-reveal style="--delay:240ms"><div class="quote glass"><div class="stars mb-2">★★★★★</div><p>"Great value. The instructors answer questions fast and the certificate helped me in my internship application."</p><div class="who"><img src="/img/avatars/avatar-7.svg" alt=""><div><b>Hana Le</b><br><small class="text-secondary">UI/UX Design student</small></div></div></div></div>
             </div>
         </section>
 
@@ -141,7 +141,7 @@
             $('#catGrid').innerHTML = cats.map((k, i) => {
                 const n = courses.filter(c => c.categoryId === k.categoryId).length;
                 return `<div class="col-sm-6 col-lg-4"><a class="cat-tile c-${esc(k.name)}" href="courses.html?cat=${k.categoryId}" data-reveal style="--delay:${(i % 3) * 90}ms">
-                  <span class="bgimg" style="background-image:url('https://loremflickr.com/700/420/${CAT_KW[k.name] || 'learning'}?lock=${k.categoryId + 40}')"></span>
+                  <span class="bgimg" style="background-image:url('/img/categories/${esc(String(k.name).toLowerCase())}.svg')"></span>
                   <span class="emoji">${ICON[k.name] || '📚'}</span>
                   <span class="in"><span><h5>${esc(k.name)}</h5><small>${n} course${n === 1 ? '' : 's'}</small></span><span class="go"><i class="bi bi-arrow-right"></i></span></span></a></div>`;
             }).join('');
