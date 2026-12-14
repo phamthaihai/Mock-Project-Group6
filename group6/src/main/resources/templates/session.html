@@ -20,7 +20,7 @@
   <script>
     (() => {
       const id = +new URLSearchParams(location.search).get('id');
-      const ART = [[/sql|database/i, 'sql'], [/python/i, 'python'], [/\bgit\b|github/i, 'git'], [/ui\/ux|design/i, 'design'], [/interview/i, 'interview'], [/docker|cloud/i, 'docker']];
+      const ART = [ [/sql|database/i, 'sql'], [/python/i, 'python'], [/\bgit\b|github/i, 'git'], [/ui\/ux|design/i, 'design'], [/interview/i, 'interview'], [/docker|cloud/i, 'docker']];
       let ev, pick = null, busy = false;
       const end = s => new Date(s.startsAt).getTime() + s.durationMin * 60000;
       const over = s => end(s) < Date.now();
@@ -85,7 +85,7 @@
       function calendar(s) {
         const t = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), clean = v => v.replace(/[,;\n]/g, ' ');
         const a = document.createElement('a'); a.download = 'skilltrail-session.ics';
-        a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkillTrail//Sessions//EN', 'BEGIN:VEVENT', 'UID:slot' + s.slotId + '@skilltrail', 'DTSTAMP:' + t(Date.now()), 'DTSTART:' + t(s.startsAt), 'DTEND:' + t(end(s)), 'SUMMARY:' + clean(ev.title), 'LOCATION:' + clean(s.venue), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }));
+        a.href = URL.createObjectURL(new Blob([ ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkillTrail//Sessions//EN', 'BEGIN:VEVENT', 'UID:slot' + s.slotId + '@skilltrail', 'DTSTAMP:' + t(Date.now()), 'DTSTART:' + t(s.startsAt), 'DTEND:' + t(end(s)), 'SUMMARY:' + clean(ev.title), 'LOCATION:' + clean(s.venue), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }));
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
 
