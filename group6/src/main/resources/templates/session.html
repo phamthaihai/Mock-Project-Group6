@@ -20,7 +20,7 @@
   <script>
     (() => {
       const id = +new URLSearchParams(location.search).get('id');
-      const ART = [ [/sql|database/i, 'sql'], [/python/i, 'python'], [/\bgit\b|github/i, 'git'], [/ui\/ux|design/i, 'design'], [/interview/i, 'interview'], [/docker|cloud/i, 'docker']];
+      const ART = [ [/sql|database/i, 'sql'], [/python/i, 'python'], [/\bgit\b|github/i, 'git'], [/ui\/ux|design/i, 'design'], [/interview/i, 'interview'], [/docker|cloud/i, 'docker'], [/excel/i, 'excel'], [/speaking/i, 'speaking'], [/cybersecurity/i, 'security'], [/javascript/i, 'javascript']];
       let ev, pick = null, busy = false;
       const end = s => new Date(s.startsAt).getTime() + s.durationMin * 60000;
       const over = s => end(s) < Date.now();

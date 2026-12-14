@@ -67,6 +67,18 @@ public class SharingSchema implements ApplicationRunner {
         sample("Intro to Docker & Cloud Deployment", "Cloud",
                 "Package an app in a container and put it online. Bring a laptop with Docker installed; we deploy a small web app together.", "Khoa Le", slot,
                 new Object[][]{{"Lab B204", "6 days 13 hours", 120, 10}, {"Online (Google Meet)", "7 days 19 hours", 90, 25}});
+        sample("Excel Skills: Formulas and Pivot Tables", "Productivity",
+                "Clean up a messy sheet, write lookups and build a pivot table. Bring a spreadsheet of your own.", "An Pham", slot,
+                new Object[][]{{"Lab B101", "3 days 9 hours", 90, 12}, {"Online (Zoom)", "8 days 19 hours", 60, 25}});
+        sample("Public Speaking Without the Nerves", "Communication",
+                "Short talks in a friendly group, with feedback on structure, voice and body language.", "Mai Le", slot,
+                new Object[][]{{"Room A101", "4 days 15 hours", 90, 8}, {"Studio C301", "9 days 10 hours", 90, 8}});
+        sample("Cybersecurity Basics: Protect Your Accounts", "Security",
+                "Passwords, two-step sign-in and how to spot phishing messages before you click.", "Duc Tran", slot,
+                new Object[][]{{"Room A203", "5 days 14 hours", 60, 15}, {"Online (Microsoft Teams)", "10 days 19 hours", 60, 30}});
+        sample("JavaScript: Make Web Pages Interactive", "Web",
+                "Buttons, events and fetching data. Build a small to-do list from scratch.", "SkillTrail Team", slot,
+                new Object[][]{{"Lab B204", "6 days 9 hours", 120, 10}, {"Online (Google Meet)", "11 days 19 hours", 90, 20}});
     }
 
     private void sample(String title, String topic, String description, String host, String slotSql, Object[][] slots) {
