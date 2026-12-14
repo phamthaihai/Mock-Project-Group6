@@ -35,21 +35,6 @@
     </div>
   </div>
 
-  <div class="modal fade" id="ssDetail" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="ssDTitle"></h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body" id="ssDBody"></div>
-        <div class="modal-footer">
-          <button class="btn btn-outline-light me-auto" data-act="copy"><i class="bi bi-link-45deg"></i> Copy link</button>
-          <button class="btn btn-primary" data-bs-dismiss="modal">Close</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/common.js"></script>
   <script>
@@ -63,8 +48,8 @@
       const role = () => state.user?.role || 'GUEST';
       const isAdmin = () => role() === 'ADMIN', isStudent = () => role() === 'STUDENT';
       let data = null, online = 0, live = false, busy = false, again = false, shellDone = false;
-      const openSlots = new Set(), flash = new Set(), feed = []; let filter = 'all', q = '', topic = '', sortBy = '', fmt = '', detailId = null, hashDone = false;
-      const modal = new bootstrap.Modal('#ssModal'), dModal = new bootstrap.Modal('#ssDetail');
+      const openSlots = new Set(), flash = new Set(), feed = []; let filter = 'all', q = '', topic = '', sortBy = '', fmt = '', hashDone = false;
+      const modal = new bootstrap.Modal('#ssModal');
 
       /* ---------- formatting ---------- */
       const day = ts => new Date(ts).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -219,7 +204,7 @@
           ${coverHtml(ev)}
           <div class="ss-evhead"><div>
             <div class="ss-meta">${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}<span><i class="bi bi-person-badge"></i> Hosted by ${esc(ev.host)}</span>${f ? `<span><i class="bi bi-${formatIcon(f)}"></i> ${esc(f)}</span>` : ''}${nx ? `<span><i class="bi bi-calendar-event"></i> Next: ${esc(day(nx.startsAt))}</span>` : ''}</div>
-            <h2><a href="#s${ev.eventId}" class="ss-titlelink" data-act="detail" data-ev="${ev.eventId}">${esc(ev.title)}</a></h2>${ev.description ? `<p>${esc(ev.description)}</p>` : ''}</div>
+            <h2><a href="session.html?id=${ev.eventId}" class="ss-titlelink" data-act="detail" data-ev="${ev.eventId}">${esc(ev.title)}</a></h2>${ev.description ? `<p>${esc(ev.description)}</p>` : ''}</div>
             <div class="ss-tools">${isAdmin() ? `<button class="btn btn-sm btn-outline-info" data-act="roster" data-ev="${ev.eventId}"><i class="bi bi-people"></i> Attendees (${ev.slots.reduce((t, s) => t + s.booked, 0)})</button><button class="btn btn-sm btn-outline-light" data-act="addSlot" data-ev="${ev.eventId}"><i class="bi bi-plus-lg"></i> Add slot</button>
               <button class="btn btn-sm btn-outline-danger" data-act="delEvent" data-ev="${ev.eventId}" title="Delete session"><i class="bi bi-trash"></i></button>` : ''}</div></div>
           ${mine && isStudent() ? `<div class="ss-mine"><i class="bi bi-check-circle-fill"></i><span>You are booked: <b>${esc(mine.venue)}</b>, ${esc(day(mine.startsAt))}</span><button class="btn btn-sm btn-outline-light ms-auto" data-act="ics" data-slot="${mine.slotId}"><i class="bi bi-calendar-plus"></i> Add to calendar</button></div>` : ''}
@@ -236,32 +221,7 @@
         flash.clear();
       }
 
-      /* ---------- the details popup (opened from a session title or its Details button) ---------- */
-      function detailHtml(ev) {
-        const up = ev.slots.filter(s => !ended(s)), nx = nextSlot(ev), f = formatOf(ev), mins = ev.slots.map(s => s.durationMin);
-        const lo = Math.min(...mins), hi = Math.max(...mins), dur = !mins.length ? 'Not set' : lo === hi ? lo + ' min' : lo + '–' + hi + ' min';
-        const fact = (icon, label, val) => `<div class="ss-fact"><i class="bi bi-${icon}"></i><div><small>${label}</small><b>${val}</b></div></div>`;
-        const places = [...new Set(ev.slots.map(s => s.venue))];
-        return `${coverHtml(ev, ' ss-cover-d')}<div class="ss-d-top">${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}${f ? `<span class="ss-chip ss-chip-alt"><i class="bi bi-${formatIcon(f)}"></i> ${esc(f)}</span>` : ''}</div>
-          ${ev.description ? `<p class="ss-d-desc">${esc(ev.description)}</p>` : ''}
-          <div class="ss-facts">
-            <div class="ss-fact"><span class="ss-av">${esc(initials(ev.host))}</span><div><small>Presenter</small><b>${esc(ev.host)}</b></div></div>
-            ${fact('tag', 'Topic', esc(ev.topic || 'General'))}
-            ${fact('calendar-event', 'Next time', nx ? esc(day(nx.startsAt)) : 'No upcoming slot')}
-            ${fact('hourglass-split', 'Length', esc(dur))}
-            ${fact('geo-alt', places.length === 1 ? 'Place' : 'Places', places.length ? esc(places.slice(0, 3).join(', ')) + (places.length > 3 ? ' +' + (places.length - 3) : '') : 'Not set')}
-            ${fact('ticket-perforated', 'Seats open', up.length ? seats(openSeats(ev)) + ' in ' + up.length + (up.length === 1 ? ' slot' : ' slots') : 'None')}
-          </div>
-          <h6 class="ss-d-h">Choose a time and place</h6>
-          <div class="ss-slots">${ev.slots.map(s => slotHtml(ev, s)).join('') || '<p class="ss-empty">No slots yet.</p>'}</div>`;
-      }
-      function renderDetail() {
-        if (detailId == null) return;
-        const ev = findEvent(detailId); if (!ev) { dModal.hide(); return; }
-        $('#ssDTitle').textContent = ev.title; $('#ssDBody').innerHTML = detailHtml(ev);
-      }
-      document.getElementById('ssDetail').addEventListener('hidden.bs.modal', () => { detailId = null; if (location.hash) history.replaceState(null, '', location.pathname + location.search); });
-      function openDetail(id) { detailId = +id; renderDetail(); if (detailId != null) { dModal.show(); history.replaceState(null, '', '#s' + detailId); } }
+      const openDetail = id => { location.href = 'session.html?id=' + id; };
 
       /* ---------- what changed since the last load (for the highlight and the activity list) ---------- */
       function log(msg) { feed.unshift({ t: clock(), msg }); feed.length = Math.min(feed.length, 5); }
@@ -292,8 +252,8 @@
           if (data) diff(data, d);
           data = d;
           if (!shellDone) shell();
-          renderStats(); renderFilters(); renderTopics(); renderFeed(); renderList(); renderDetail();
-          if (!hashDone) { hashDone = true; const m = /^#s(\d+)$/.exec(location.hash); if (m && findEvent(m[1])) openDetail(m[1]); } // sessions.html#s5 opens that session
+          renderStats(); renderFilters(); renderTopics(); renderFeed(); renderList();
+          if (!hashDone) { hashDone = true; const m = /^#s(\d+)$/.exec(location.hash); if (m && findEvent(m[1])) location.replace('session.html?id=' + m[1]); } // old sessions.html#s5 links
         } catch (e) {
           if (!data) $('#page').innerHTML = '<div class="glass ss-event"><p class="ss-empty">Could not load the sessions: ' + esc(e.message || 'network error') + '</p></div>';
         } finally {
@@ -363,9 +323,7 @@
             download(ev.title.replace(/\W+/g, '-').toLowerCase() + '-attendees.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv'); toast('Attendee list downloaded', 'info');
           }, 'Download CSV'); },
         detail: b => openDetail(b.dataset.ev),
-        copy: async () => { const url = location.origin + location.pathname + '#s' + detailId;
-          try { await navigator.clipboard.writeText(url); toast('Link copied', 'info'); } catch (e) { toast(url, 'info'); } },
-        people: b => { const id = +b.dataset.slot; openSlots.has(id) ? openSlots.delete(id) : openSlots.add(id); renderList(); renderDetail(); },
+        people: b => { const id = +b.dataset.slot; openSlots.has(id) ? openSlots.delete(id) : openSlots.add(id); renderList(); },
         delSlot: async b => { if (!confirm('Delete this slot and all its bookings?')) return; await api('/sessions/slots/' + b.dataset.slot, 'DELETE'); toast('Slot deleted', 'info'); await load(); },
         delEvent: async b => { if (!confirm('Delete this whole session with all its slots and bookings?')) return; await api('/sessions/' + b.dataset.ev, 'DELETE'); toast('Session deleted', 'info'); await load(); },
         kick: async b => { if (!confirm('Remove this person from the slot?')) return; await api('/sessions/slots/' + b.dataset.slot + '/bookings/' + b.dataset.user, 'DELETE'); toast('Removed from the slot', 'info'); await load(); },
@@ -376,7 +334,7 @@
         const id = ev.target.id;
         if (id === 'ssSearch') { q = ev.target.value.trim().toLowerCase(); renderList(); }
         else if (id === 'ssSort') { sortBy = ev.target.value; renderList(); }
-        else if (id === 'ssFmt') { fmt = ev.target.value; renderList(); renderDetail(); }
+        else if (id === 'ssFmt') { fmt = ev.target.value; renderList(); }
       });
       document.addEventListener('click', ev => { // clicking a session (anywhere except its buttons, links and lists) opens its details
         const sec = ev.target.closest('#page .ss-event[data-ev]');
@@ -388,7 +346,7 @@
       document.addEventListener('click', ev => { const f = ev.target.closest('[data-filter]'); if (f) { filter = f.dataset.filter; renderFilters(); renderList(); } });
       setInterval(() => { if (!document.hidden && data) renderList(); }, 60000); // keeps "Starts in ..." fresh
       document.addEventListener('click', async ev => {
-        const b = ev.target.closest('#page [data-act], #ssDetail [data-act]'); if (!b || !ACTIONS[b.dataset.act]) return;
+        const b = ev.target.closest('#page [data-act]'); if (!b || !ACTIONS[b.dataset.act]) return;
         if (b.tagName === 'A') ev.preventDefault();
         b.disabled = true;
         try { await ACTIONS[b.dataset.act](b); } catch (e) { toast(e.message || 'Something went wrong', 'danger'); await load(); } finally { b.disabled = false; }

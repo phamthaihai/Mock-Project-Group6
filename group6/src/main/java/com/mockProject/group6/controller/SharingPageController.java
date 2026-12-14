@@ -11,4 +11,9 @@ public class SharingPageController {
     public String sessions() {
         return "sessions";
     }
+
+    @GetMapping("/session.html")
+    public String session() {
+        return "session";
+    }
 }

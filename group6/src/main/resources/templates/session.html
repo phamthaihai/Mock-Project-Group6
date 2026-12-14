@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="js/theme.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  <link href="css/theme.css" rel="stylesheet">
+  <link href="css/sessions.css" rel="stylesheet">
+  <title>SkillTrail - Session</title>
+</head>
+
+<body>
+  <main class="flex-grow-1 container py-4" id="page"><div class="text-center p-5"><div class="spinner-border"></div></div></main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (() => {
+      const id = +new URLSearchParams(location.search).get('id');
+      const ART = [[/sql|database/i, 'sql'], [/python/i, 'python'], [/\bgit\b|github/i, 'git'], [/ui\/ux|design/i, 'design'], [/interview/i, 'interview'], [/docker|cloud/i, 'docker']];
+      let ev, pick = null, busy = false;
+      const end = s => new Date(s.startsAt).getTime() + s.durationMin * 60000;
+      const over = s => end(s) < Date.now();
+      const when = s => new Date(s.startsAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+      // Sample sessions have their own drawing; new ones get artwork generated from their title
+      function art() {
+        const hit = ART.find(a => a[0].test(ev.title)) || ART.find(a => a[0].test(ev.topic));
+        if (hit) return 'img/sessions/' + hit[1] + '.svg';
+        let h = ev.eventId * 47; for (const c of ev.title) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        const dots = Array.from({ length: 9 }, (_, i) => `<circle cx="${60 + i * 105}" cy="${60 + (h >>> i) % 240}" r="${18 + (h >>> (i + 3)) % 50}" fill="#fff" opacity=".18"/>`).join('');
+        return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360"><rect width="960" height="360" fill="hsl(${h % 360},60%,42%)"/>${dots}<text x="480" y="205" text-anchor="middle" font-family="sans-serif" font-size="72" font-weight="800" fill="#fff">${esc((ev.topic || ev.title).slice(0, 18))}</text></svg>`);
+      }
+
+      function action(s) {
+        const big = (act, label, cls = 'btn-primary') => `<button class="btn ${cls} w-100" data-act="${act}">${label}</button>`;
+        const off = label => `<button class="btn btn-secondary w-100" disabled>${label}</button>`;
+        const mine = ev.slots.find(x => x.mine);
+        if (!state.user) return `<a class="btn btn-primary w-100" href="login.html?next=${encodeURIComponent('session.html?id=' + id)}">Log in to book</a>`;
+        if (state.user.role === 'ADMIN') return '<a class="btn btn-outline-light w-100" href="sessions.html">Manage on the Sessions page</a>';
+        if (!s) return off('No upcoming times');
+        if (s.mine) return (over(s) ? off('Session ended') : big('cancel', 'Cancel booking', 'btn-outline-danger')) + '<button class="btn btn-outline-light w-100 mt-2" data-act="ics"><i class="bi bi-calendar-plus"></i> Add to calendar</button>';
+        if (over(s)) return off('Ended');
+        if (s.left === 0) return off('Full');
+        return big('book', mine ? 'Move my booking here' : 'Book my seat');
+      }
+
+      function draw() {
+        // keep the chosen time across live refreshes; otherwise my booking, then the first open time
+        const s = ev.slots.find(x => x.slotId === pick) || ev.slots.find(x => x.mine) || ev.slots.find(x => !over(x) && x.left) || ev.slots[0];
+        pick = s?.slotId ?? null;
+        const mine = ev.slots.find(x => x.mine);
+        document.title = 'SkillTrail - ' + ev.title;
+        const fact = (icon, text) => `<li class="mb-2"><i class="bi bi-${icon} me-2"></i>${text}</li>`;
+        $('#page').innerHTML = `<a href="sessions.html" class="small text-secondary"><i class="bi bi-arrow-left"></i> All sessions</a>
+          <img class="w-100 rounded-4 my-3" src="${art()}" alt="Illustration for ${esc(ev.title)}">
+          <div class="row g-4"><div class="col-lg-8"><div class="glass p-4">
+            ${ev.topic ? `<span class="ss-chip">${esc(ev.topic)}</span>` : ''}
+            <h1 class="h2 fw-bold mt-2">${esc(ev.title)}</h1>
+            <p class="text-secondary" style="white-space:pre-line">${esc(ev.description)}</p>
+            <ul class="list-unstyled mb-0">${fact('person-badge', 'Hosted by ' + esc(ev.host))}${s ? fact('calendar-event', esc(when(s))) + fact('hourglass-split', s.durationMin + ' minutes') + fact('geo-alt', esc(s.venue)) + fact('people', `${s.booked} of ${s.capacity} seats booked`) : ''}</ul>
+          </div></div>
+          <div class="col-lg-4"><div class="glass p-4">
+            ${mine ? `<div class="ss-mine"><i class="bi bi-check-circle-fill"></i><span>You are booked: ${esc(when(mine))}</span></div>` : ''}
+            <h2 class="h5">Choose a time</h2>
+            ${ev.slots.map(x => `<label class="ss-fact mb-2" style="cursor:pointer"><input class="form-check-input" type="radio" name="slot" value="${x.slotId}" ${x.slotId === pick ? 'checked' : ''}>
+              <span><b>${esc(when(x))}</b><small>${esc(x.venue)} · ${over(x) ? 'Ended' : x.mine ? 'Your seat' : x.left ? x.left + ' left' : 'Full'}</small></span></label>`).join('') || '<p class="ss-empty">No times yet.</p>'}
+            <div class="mt-3">${action(s)}</div>
+            <button class="btn btn-link btn-sm w-100 mt-2" data-act="copy"><i class="bi bi-link-45deg"></i> Copy link</button>
+          </div></div></div>`;
+      }
+
+      const fail = text => { ev = null; $('#page').innerHTML = `<div class="glass p-4 text-center"><p>${esc(text)}</p><a href="sessions.html">Back to all sessions</a></div>`; };
+      async function load() {
+        try {
+          const found = (await api('/sessions')).events.find(e => e.eventId === id);
+          if (!found) return fail('This session does not exist or was removed.');
+          ev = found; draw();
+        } catch (e) { if (!ev) fail(e.message || 'Could not load the session'); }
+      }
+
+      function calendar(s) {
+        const t = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), clean = v => v.replace(/[,;\n]/g, ' ');
+        const a = document.createElement('a'); a.download = 'skilltrail-session.ics';
+        a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkillTrail//Sessions//EN', 'BEGIN:VEVENT', 'UID:slot' + s.slotId + '@skilltrail', 'DTSTAMP:' + t(Date.now()), 'DTSTART:' + t(s.startsAt), 'DTEND:' + t(end(s)), 'SUMMARY:' + clean(ev.title), 'LOCATION:' + clean(s.venue), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' }));
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+
+      $('#page').addEventListener('change', e => { if (e.target.name === 'slot') { pick = +e.target.value; draw(); } });
+      $('#page').addEventListener('click', async e => {
+        const b = e.target.closest('[data-act]'); if (!b || busy) return;
+        const act = b.dataset.act, s = ev.slots.find(x => x.slotId === pick);
+        if (act === 'copy') return navigator.clipboard.writeText(location.href).then(() => toast('Link copied', 'info'), () => toast(location.href, 'info'));
+        if (act === 'ics') return calendar(s);
+        busy = true; b.disabled = true;
+        try {
+          if (act !== 'cancel' || await confirmBox('Give up your seat for ' + when(s) + '?', { title: 'Cancel booking', confirmText: 'Cancel booking' })) {
+            await api('/sessions/slots/' + s.slotId + '/book', act === 'book' ? 'POST' : 'DELETE');
+            toast(act === 'book' ? 'Seat booked' : 'Booking cancelled', act === 'book' ? 'success' : 'info');
+          }
+        } catch (x) { toast(x.message || 'Something went wrong', 'danger'); }
+        busy = false; await load();
+      });
+
+      if (!id) return fail('No session was chosen.');
+      load();
+      const es = new EventSource(CONFIG.API_BASE + '/sessions/stream'); // seats update live
+      es.addEventListener('update', load);
+    })();
+  </script>
+</body>
+
+</html>
